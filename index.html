@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153d2a">
+  <title>Rápidocar | Mobilidade nas aldeias</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--green:#153d2a;--green2:#1d7047;--bg:#f3f6f3;--card:#fff;--text:#18231c;--muted:#68756c;--line:#dce5dd;--red:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+    header{background:var(--green);color:#fff;padding:20px 16px}header .wrap{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:24px;margin:0;letter-spacing:.5px}header p{margin:4px 0 0;color:#d6e8dc;font-size:13px}
+    main{max-width:760px;margin:22px auto;padding:0 14px 40px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 3px 12px #153d2a0a}
+    h2{font-size:20px;margin:0 0 14px}h3{font-size:16px;margin:0 0 10px}
+    label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}
+    input,select{width:100%;padding:12px;border:1px solid #cbd7cd;border-radius:10px;font:inherit;background:#fff;color:var(--text)}
+    button{border:0;border-radius:10px;padding:12px 16px;font:650 15px system-ui;cursor:pointer;background:var(--green2);color:white}
+    button.secondary{background:#e8f0ea;color:var(--green)}button.danger{background:#fff0ef;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}
+    .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+    .muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.price{font-size:28px;font-weight:800;color:var(--green);margin:8px 0}
+    .status{padding:10px 12px;border-radius:10px;background:#edf5ef;color:var(--green);font-weight:650;font-size:14px}
+    .ride{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.ride p{margin:6px 0}.notice{padding:12px;border-radius:10px;background:#fff8df;color:#654d00;font-size:13px}
+    #message{margin:12px 0;font-size:14px}.ok{color:var(--green)}.err{color:var(--red)}footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+  </style>
+</head>
+<body>
+<header><div class="wrap"><div><h1>🚗 RÁPIDOCAR</h1><p>Mobilidade dentro das aldeias</p></div><button id="logoutBtn" class="secondary hidden">Sair</button></div></header>
+<main>
+  <div id="configWarning" class="notice">Antes de usar: preencha SUPABASE_URL e SUPABASE_ANON_KEY no código deste arquivo. Não coloque a chave service_role no HTML.</div>
+  <div id="message" role="status"></div>
+
+  <section id="authCard" class="card">
+    <h2>Acessar o Rápidocar</h2>
+    <div class="tabs">
+      <button id="loginTab" type="button">Entrar</button>
+      <button id="signupTab" type="button" class="secondary">Criar cadastro</button>
+      <button id="adminTab" type="button" class="secondary">Acesso ADM</button>
+    </div>
+    <form id="authForm">
+      <div id="nameWrap" class="hidden"><label for="fullName">Nome completo</label><input id="fullName" autocomplete="name" placeholder="Seu nome"></div>
+      <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seuemail@gmail.com" required>
+      <div id="phoneWrap" class="hidden"><label for="phone">Telefone</label><input id="phone" type="tel" autocomplete="tel" placeholder="(44) 99999-9999"></div>
+      <div id="villageWrap" class="hidden"><label for="village">Aldeia</label><input id="village" placeholder="Nome da aldeia"></div>
+      <div id="roleWrap" class="hidden"><label for="role">Quero me cadastrar como</label><select id="role"><option value="passenger">Passageiro</option><option value="driver">Motorista</option></select></div>
+      <label for="password">Senha própria</label><input id="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Mínimo de 6 caracteres">
+      <div id="forgotWrap"><button id="forgotBtn" class="secondary" type="button" style="width:100%;margin-top:9px">Esqueceu a senha?</button></div>
+      <button id="authSubmit" type="submit" style="width:100%;margin-top:16px">Entrar</button>
+      <p id="authHelp" class="muted">Entre com seu e-mail e senha.</p>
+    </form>
+    <div id="adminRegister" class="hidden">
+      <div class="notice">O cadastro de administrador fica pendente até ser autorizado no banco de dados. Não é possível liberar privilégios de ADM apenas pelo formulário público.</div>
+      <button id="adminRegisterBtn" type="button" style="width:100%;margin-top:12px">Cadastrar solicitação de ADM</button>
+    </div>
+  </section>
+
+  <section id="passengerPanel" class="hidden">
+    <div class="card">
+      <h2>Solicitar corrida</h2>
+      <label for="origin">De onde você sai?</label><input id="origin" placeholder="Ex.: Casa, entrada da aldeia..." required>
+      <label for="destination">Para onde você vai?</label><input id="destination" placeholder="Informe o destino dentro da aldeia" required>
+      <div class="notice" style="margin-top:14px">Preço estimado demonstrativo: o valor abaixo é fixo e precisa ser substituído pela tarifa definida pela administração antes de iniciar as corridas reais.</div>
+      <div class="muted" style="margin-top:12px">Preço estimado</div><div class="price" id="estimate">R$ 15,00</div>
+      <button id="requestRide" style="width:100%">Confirmar agora</button>
+    </div>
+    <div class="card"><h3>Minha corrida</h3><div id="myRide" class="muted">Você ainda não tem corrida ativa.</div></div>
+  </section>
+
+  <section id="driverPanel" class="hidden">
+    <div class="card">
+      <h2>Área do motorista</h2><div id="driverApproval" class="status">Verificando aprovação...</div>
+      <button id="availabilityBtn" class="secondary" style="width:100%;margin-top:12px" disabled>Ficar online</button>
+      <p class="muted">Motoristas precisam ser aprovados pela administração antes de receber solicitações.</p>
+    </div>
+    <div class="card"><h3>Solicitações disponíveis</h3><div id="availableRides" class="muted">Entre para consultar as solicitações.</div></div>
+    <div class="card"><h3>Minha corrida atual</h3><div id="driverRide" class="muted">Nenhuma corrida aceita.</div></div>
+  </section>
+  <footer>Rápidocar • Protótipo inicial. O acesso ADM exige autorização segura no banco.</footer>
+</main>
+<script>
+(() => {
+  // 1) Cole aqui os dados do projeto: Supabase → Project Settings → API.
+  const SUPABASE_URL = "https://prmvbttbhvktujpvkraj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_LhHkBKMiw4ZwpLte925Bow_pqAenoM0";
+  // Tarifa provisória de demonstração. Ajuste antes de operar.
+  const ESTIMATED_FARE_BRL = 15.00;
+
+  const configured = SUPABASE_URL.startsWith("https://") &&
+    !SUPABASE_URL.includes("COLE_AQUI") && !SUPABASE_ANON_KEY.includes("COLE_AQUI");
+  const $ = id => document.getElementById(id);
+  const msg = (text, error=false) => { $("message").textContent=text; $("message").className=error?"err":"ok"; };
+  $("estimate").textContent = ESTIMATED_FARE_BRL.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  $("configWarning").classList.toggle("hidden", configured);
+  if (!configured || !window.supabase) {
+    msg("Configure a URL e a chave anon do Supabase no início do código para conectar o aplicativo.", true);
+    return;
+  }
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let mode = "login", currentUser = null, profile = null, isOnline = false, refreshTimer = null;
+
+  function setMode(next) {
+    mode=next;
+    const signup = mode==="signup";
+    const admin = mode==="admin";
+    $("nameWrap").classList.toggle("hidden",!signup);
+    $("phoneWrap").classList.toggle("hidden",!signup);
+    $("villageWrap").classList.toggle("hidden",!signup);
+    $("roleWrap").classList.toggle("hidden",!signup);
+    $("adminRegister").classList.toggle("hidden",!admin);
+    $("authSubmit").classList.toggle("hidden",admin);
+    $("forgotWrap").classList.toggle("hidden",signup||admin);
+    $("loginTab").className=mode==="login"?"":"secondary";
+    $("signupTab").className=mode==="signup"?"":"secondary";
+    $("adminTab").className=admin?"":"secondary";
+    $("authHelp").textContent = signup
+      ? "Crie sua conta com e-mail e senha. Motoristas aguardam aprovação."
+      : admin ? "Acesso restrito à conta de administrador autorizada."
+      : "Entre com seu e-mail e senha.";
+    $("authSubmit").textContent=signup?"Criar cadastro": "Entrar";
+    $("password").autocomplete=signup?"new-password":"current-password";
+  }
+  $("loginTab").onclick=()=>setMode("login");
+  $("signupTab").onclick=()=>setMode("signup");
+  $("adminTab").onclick=()=>setMode("admin");
+
+  $("authForm").addEventListener("submit", async e => {
+    e.preventDefault(); msg("Processando...");
+    const email=$("email").value.trim().toLowerCase(), password=$("password").value;
+    try {
+      if(mode==="signup") {
+        const {data,error}=await db.auth.signUp({email,password,options:{data:{
+          full_name:$("fullName").value.trim(),phone:$("phone").value.trim(),
+          village:$("village").value.trim(),role:$("role").value
+        }}});
+        if(error) throw error;
+        if(data.session) await loadApp();
+        else msg("Cadastro criado. Confira seu e-mail para confirmar a conta e depois entre.");
+      } else {
+        const {error}=await db.auth.signInWithPassword({email,password});
+        if(error) throw error;
+        await loadApp();
+      }
+    } catch(err) { msg(err.message || "Não foi possível concluir.",true); }
+  });
+
+  $("forgotBtn").onclick=async()=>{
+    const email=$("email").value.trim().toLowerCase();
+    if(!email){msg("Digite seu e-mail para receber o link de recuperação.",true);$("email").focus();return;}
+    const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error) msg(error.message,true);
+    else msg("Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha.");
+  };
+
+  $("adminRegisterBtn").onclick=async()=>{
+    const email=$("email").value.trim().toLowerCase(), password=$("password").value;
+    if(!email || password.length<6){msg("Informe um e-mail e uma senha com pelo menos 6 caracteres.",true);return;}
+    const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name:$("fullName").value.trim()||"Administrador",role:"admin_pending"}}});
+    if(error){msg(error.message,true);return;}
+    msg("Solicitação de cadastro ADM enviada. A conta só terá acesso administrativo depois da autorização no Supabase.");
+  };
+
+  async function loadApp() {
+    const {data:{user}}=await db.auth.getUser();
+    if(!user) return;
+    currentUser=user;
+    const {data,error}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();
+    if(error) {msg("Erro ao carregar perfil: "+error.message,true);return;}
+    if(!data) {
+      const meta=user.user_metadata||{};
+      if(meta.role==="admin_pending") {
+        await db.auth.signOut();
+        msg("Conta ADM ainda não autorizada. Peça ao responsável para liberar seu acesso no Supabase.",true);
+        return;
+      }
+      const {data:created,error:createErr}=await db.from("profiles").insert({
+        id:user.id,full_name:meta.full_name||"Usuário",phone:meta.phone||"",
+        village:meta.village||"",role:meta.role==="driver"?"driver":"passenger",
+        driver_approved:false,is_online:false
+      }).select().single();
+      if(createErr){msg("Não foi possível criar perfil: "+createErr.message,true);return;}
+      profile=created;
+    } else profile=data;
+    if(profile.role==="admin") {
+      $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
+      $("passengerPanel").classList.add("hidden");$("driverPanel").classList.add("hidden");
+      msg("Acesso administrativo autorizado. O painel ADM será disponibilizado na próxima etapa.");
+      return;
+    }
+    $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
+    $("passengerPanel").classList.toggle("hidden",profile.role!=="passenger");
+    $("driverPanel").classList.toggle("hidden",profile.role!=="driver");
+    if(profile.role==="driver") {
+      $("driverApproval").textContent=profile.driver_approved?"Motorista aprovado":"Cadastro aguardando aprovação da administração";
+      $("availabilityBtn").disabled=!profile.driver_approved;
+      $("availabilityBtn").textContent=profile.is_online?"Ficar offline":"Ficar online";
+      isOnline=!!profile.is_online;
+      await refreshDriver();
+    } else await refreshPassenger();
+    if(refreshTimer) clearInterval(refreshTimer);
+    refreshTimer=setInterval(()=>profile?.role==="driver"?refreshDriver():refreshPassenger(),10000);
+    msg("Bem-vindo(a), "+(profile.full_name||"usuário")+"!");
+  }
+
+  $("requestRide").onclick=async()=>{
+    const origin=$("origin").value.trim(), destination=$("destination").value.trim();
+    if(!origin||!destination){msg("Informe a saída e o destino.",true);return;}
+    const {error}=await db.from("rides").insert({
+      passenger_id:currentUser.id,origin,destination,
+      estimated_price:ESTIMATED_FARE_BRL,status:"requested"
+    });
+    if(error){msg("Erro ao solicitar corrida: "+error.message,true);return;}
+    msg("Solicitação enviada aos motoristas disponíveis.");
+    await refreshPassenger();
+  };
+
+  async function refreshPassenger(){
+    if(!currentUser)return;
+    const {data,error}=await db.from("rides").select("*").eq("passenger_id",currentUser.id)
+      .in("status",["requested","accepted","arrived","in_progress"]).order("created_at",{ascending:false}).limit(1);
+    if(error){$("myRide").textContent=error.message;return;}
+    const r=data?.[0];
+    $("myRide").innerHTML=r?`<div class="ride"><p><b>Status:</b> ${escapeHtml(r.status)}</p><p><b>Saída:</b> ${escapeHtml(r.origin)}</p><p><b>Destino:</b> ${escapeHtml(r.destination)}</p><p><b>Preço estimado:</b> ${Number(r.estimated_price).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</p></div>`:"Você ainda não tem corrida ativa.";
+  }
+
+  $("availabilityBtn").onclick=async()=>{
+    const next=!isOnline;
+    const {error}=await db.from("profiles").update({is_online:next}).eq("id",currentUser.id);
+    if(error){msg(error.message,true);return;}
+    isOnline=next;$("availabilityBtn").textContent=next?"Ficar offline":"Ficar online";
+    msg(next?"Você está online.":"Você está offline.");await refreshDriver();
+  };
+
+  async function refreshDriver(){
+    if(!currentUser||profile.role!=="driver")return;
+    const {data:rides,error}=await db.from("rides").select("*").eq("status","requested").order("created_at",{ascending:true});
+    $("availableRides").innerHTML=error?escapeHtml(error.message):(rides?.length?rides.map(r=>`<div class="ride"><p><b>Saída:</b> ${escapeHtml(r.origin)}</p><p><b>Destino:</b> ${escapeHtml(r.destination)}</p><p><b>Preço:</b> ${Number(r.estimated_price).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</p><button data-accept="${r.id}" ${!isOnline||!profile.driver_approved?"disabled":""}>Aceitar corrida</button></div>`).join(""):"Nenhuma solicitação no momento.");
+    document.querySelectorAll("[data-accept]").forEach(btn=>btn.onclick=()=>acceptRide(btn.dataset.accept));
+    const {data:mine}=await db.from("rides").select("*").eq("driver_id",currentUser.id)
+      .in("status",["accepted","arrived","in_progress"]).order("created_at",{ascending:false}).limit(1);
+    const r=mine?.[0];
+    $("driverRide").innerHTML=r?`<div class="ride"><p><b>Trajeto:</b> ${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}</p><p><b>Status:</b> ${escapeHtml(r.status)}</p><p class="muted">O mapa real/GPS será integrado em uma próxima etapa.</p><button data-status="${r.id}" data-next="${r.status==="accepted"?"arrived":r.status==="arrived"?"in_progress":"completed"}">${r.status==="accepted"?"Marcar que cheguei":r.status==="arrived"?"Iniciar corrida":"Finalizar corrida"}</button></div>`:"Nenhuma corrida aceita.";
+    document.querySelectorAll("[data-status]").forEach(btn=>btn.onclick=()=>updateRideStatus(btn.dataset.status,btn.dataset.next));
+  }
+
+  async function acceptRide(id){
+    const {error}=await db.from("rides").update({driver_id:currentUser.id,status:"accepted"}).eq("id",id).eq("status","requested");
+    if(error){msg("Não foi possível aceitar: "+error.message,true);return;}
+    msg("Corrida aceita.");await refreshDriver();
+  }
+  async function updateRideStatus(id,status){
+    const {error}=await db.from("rides").update({status}).eq("id",id).eq("driver_id",currentUser.id);
+    if(error){msg(error.message,true);return;}
+    msg("Status atualizado.");await refreshDriver();
+  }
+  function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  $("logoutBtn").onclick=async()=>{await db.auth.signOut();if(refreshTimer)clearInterval(refreshTimer);location.reload();};
+  db.auth.getSession().then(({data})=>{if(data.session)loadApp();});
+})();
+</script>
+</body>
+</html>
