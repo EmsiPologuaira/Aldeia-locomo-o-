@@ -86,6 +86,18 @@
     <div class="card"><h3>Minha corrida</h3><div id="myRide" class="muted">Você ainda não tem corrida ativa.</div></div>
   </section>
 
+  <section id="adminPanel" class="hidden">
+    <div class="card">
+      <h2>Painel administrativo</h2>
+      <p class="muted">Gerencie cadastros e acompanhe as corridas. As alterações são feitas no banco existente, sem apagar registros.</p>
+      <div class="row"><div class="status" id="adminDriversCount">Motoristas: —</div><div class="status" id="adminRidesCount">Corridas: —</div></div>
+      <button id="adminRefresh" type="button" style="width:100%;margin-top:12px">Atualizar informações</button>
+    </div>
+    <div class="card"><h3>Motoristas cadastrados</h3><div id="adminDriversList" class="muted">Carregando...</div></div>
+    <div class="card"><h3>Cadastros de passageiros</h3><div id="adminPassengersList" class="muted">Carregando...</div></div>
+    <div class="card"><h3>Corridas do sistema</h3><div id="adminRidesList" class="muted">Carregando...</div></div>
+  </section>
+
   <section id="driverPanel" class="hidden">
     <div class="card">
       <h2>Área do motorista</h2><div id="driverApproval" class="status">Verificando aprovação...</div>
@@ -243,7 +255,11 @@
     if(profile.role==="admin") {
       $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
       $("passengerPanel").classList.add("hidden");$("driverPanel").classList.add("hidden");
-      msg("Acesso administrativo autorizado. O painel ADM será disponibilizado na próxima etapa.");
+      $("driverTermsPanel").classList.add("hidden");$("adminPanel").classList.remove("hidden");
+      await loadAdminPanel();
+      if(refreshTimer) clearInterval(refreshTimer);
+      refreshTimer=setInterval(loadAdminPanel,30000);
+      msg("Acesso administrativo autorizado.");
       return;
     }
     $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
@@ -260,6 +276,36 @@
     if(refreshTimer) clearInterval(refreshTimer);
     refreshTimer=setInterval(()=>profile?.role==="driver"?refreshDriver():refreshPassenger(),10000);
     msg("Bem-vindo(a), "+(profile.full_name||"usuário")+"!");
+  }
+
+  $("adminRefresh").onclick=loadAdminPanel;
+
+  async function loadAdminPanel(){
+    if(!profile || profile.role!=="admin") return;
+    const [driversRes,passengersRes,ridesRes]=await Promise.all([
+      db.from("profiles").select("id,full_name,phone,village,municipality,photo_url,driver_approved,is_online,driver_terms_accepted,driver_terms_accepted_at").eq("role","driver").order("full_name"),
+      db.from("profiles").select("id,full_name,phone,village,municipality").eq("role","passenger").order("full_name"),
+      db.from("rides").select("id,origin,destination,status,estimated_price,created_at,passenger_id,driver_id").order("created_at",{ascending:false}).limit(100)
+    ]);
+    if(driversRes.error || passengersRes.error || ridesRes.error){
+      const err=driversRes.error||passengersRes.error||ridesRes.error;
+      msg("Erro ao carregar painel: "+err.message,true);return;
+    }
+    const drivers=driversRes.data||[], passengers=passengersRes.data||[], rides=ridesRes.data||[];
+    $("adminDriversCount").textContent=`Motoristas: ${drivers.length} (${drivers.filter(x=>x.driver_approved).length} aprovados)`;
+    $("adminRidesCount").textContent=`Corridas: ${rides.length}`;
+    $("adminDriversList").innerHTML=drivers.length?drivers.map(d=>`<div class="ride"><div style="display:flex;gap:10px;align-items:center">${d.photo_url?`<img src="${escapeHtml(d.photo_url)}" alt="Foto" style="width:54px;height:54px;object-fit:cover;border-radius:50%">`:''}<div><b>${escapeHtml(d.full_name||'Sem nome')}</b><div class="muted">${escapeHtml(d.village||'Aldeia não informada')} • ${escapeHtml(d.municipality||'')}</div><div class="muted">${escapeHtml(d.phone||'')}</div></div></div><p><b>Termo:</b> ${d.driver_terms_accepted?'Aceito':'Pendente'} ${d.driver_terms_accepted_at?'• '+new Date(d.driver_terms_accepted_at).toLocaleString('pt-BR'):''}</p><p><b>Situação:</b> ${d.driver_approved?'Aprovado':'Aguardando aprovação'} • ${d.is_online?'Online':'Offline'}</p><button type="button" data-driver-approval="${d.id}" data-approved="${d.driver_approved?'true':'false'}" class="${d.driver_approved?'danger':''}">${d.driver_approved?'Revogar aprovação':'Aprovar motorista'}</button></div>`).join(''):'Nenhum motorista cadastrado.';
+    $("adminPassengersList").innerHTML=passengers.length?passengers.map(x=>`<div class="ride"><b>${escapeHtml(x.full_name||'Sem nome')}</b><p>${escapeHtml(x.village||'')} • ${escapeHtml(x.municipality||'')}</p><p class="muted">${escapeHtml(x.phone||'')}</p></div>`).join(''):'Nenhum passageiro cadastrado.';
+    $("adminRidesList").innerHTML=rides.length?rides.map(r=>`<div class="ride"><p><b>${escapeHtml(r.status||'')}</b> • ${r.created_at?new Date(r.created_at).toLocaleString('pt-BR'):''}</p><p>${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}</p><p class="muted">Valor estimado: ${Number(r.estimated_price||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p></div>`).join(''):'Nenhuma corrida registrada.';
+    document.querySelectorAll('[data-driver-approval]').forEach(btn=>btn.onclick=async()=>{
+      const currently=btn.dataset.approved==='true';
+      if(!currently && !drivers.find(x=>x.id===btn.dataset.driverApproval)?.driver_terms_accepted){msg('Este motorista ainda não aceitou o termo de compromisso.',true);return;}
+      btn.disabled=true;
+      const {error}=await db.from('profiles').update({driver_approved:!currently,is_online:false}).eq('id',btn.dataset.driverApproval);
+      if(error){btn.disabled=false;msg('Não foi possível atualizar a aprovação: '+error.message,true);return;}
+      msg(currently?'Aprovação do motorista revogada.':'Motorista aprovado com sucesso.');
+      await loadAdminPanel();
+    });
   }
 
   function renderBadge(){
