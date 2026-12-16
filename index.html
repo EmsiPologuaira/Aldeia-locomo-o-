@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153d2a">
   <title>Aldeiaygua Guerojaha | Mobilidade Indígena</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await(a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key:"AIzaSyAwZzlRtSsUfeR3dur1W7v-g_ok8jZMT3M",v:"weekly",language:"pt-BR",region:"BR"});
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -123,7 +124,7 @@
   <section id="passengerPanel" class="hidden">
     <div class="hero"><div class="hero-kicker">Área do passageiro</div><h2>Para onde vamos hoje?</h2><p>Encontre transporte nas aldeias e organize seus deslocamentos com respeito à comunidade.</p><span class="pill">Guaíra • Terra Roxa • outras localidades</span></div>
     <div id="passengerProfileSlot"></div>
-    <div class="card" id="passengerMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando uma corrida for aceita, o mapa mostrará a posição compartilhada do motorista e do passageiro.</p><div id="passengerMap" class="live-map"></div><button type="button" class="secondary locBtn" style="width:100%">📍 Ativar / atualizar minha localização</button><p id="passengerLocationStatus" class="muted">Aguardando uma corrida ativa e autorização de localização.</p></div>
+    <div class="card" id="passengerMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando uma corrida for aceita, o mapa mostrará a posição compartilhada do motorista e do passageiro.</p><div id="passengerMap" class="live-map"></div><div class="row" style="margin-top:8px"><button type="button" id="pickOriginMap" class="secondary">Marcar saída no mapa</button><button type="button" id="pickDestinationMap" class="secondary">Marcar destino no mapa</button></div><button type="button" class="secondary locBtn" style="width:100%">📍 Ativar / atualizar minha localização</button><p id="passengerLocationStatus" class="muted">Aguardando uma corrida ativa e autorização de localização.</p></div>
     <div class="card">
       <h2>Solicitar corrida</h2>
       <label for="origin">De onde você sai?</label><input id="origin" placeholder="Ex.: Casa, entrada da aldeia..." required>
@@ -276,31 +277,33 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   let mode = "login", currentUser = null, profile = null, isOnline = false, refreshTimer = null;
   let activeRideId=null, geoWatch=null, liveChannel=null, liveMap=null, liveMarkers={}, voiceRecorder=null, voiceChunks=[];
+  let GoogleMap=null, GoogleAdvancedMarker=null, GoogleRoute=null, geocoder=null, mapPickMode='destination';
+  const googleLibsReady=Promise.all([google.maps.importLibrary('maps'),google.maps.importLibrary('marker'),google.maps.importLibrary('routes'),google.maps.importLibrary('geocoding')]).then(([maps,markers,routes,geo])=>{GoogleMap=maps.Map;GoogleAdvancedMarker=markers.AdvancedMarkerElement;GoogleRoute=routes.Route;geocoder=new geo.Geocoder();return true;}).catch(e=>{console.error('Google Maps não carregou:',e);msg('Não foi possível carregar o Google Maps. Confira a chave, o faturamento e as restrições no Google Cloud.',true);return false;});
   const activeStatuses=["accepted","arrived","in_progress"];
   function ensureLiveMap(){
-    if(!window.L || !profile)return null;
+    if(!GoogleMap||!profile)return null;
     const el=$(profile.role+'Map');if(!el)return null;
     if(!liveMap){
-      liveMap=L.map(el,{scrollWheelZoom:true}).setView([-24.08,-54.26],13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-        maxZoom:19,attribution:'© OpenStreetMap'
-      }).addTo(liveMap);
-      if(profile.role==='passenger')liveMap.on('click',e=>{if(!activeRideId)setDest(e.latlng.lat,e.latlng.lng);});
+      liveMap=new GoogleMap(el,{center:{lat:-24.08,lng:-54.26},zoom:13,mapId:'DEMO_MAP_ID',mapTypeControl:false,streetViewControl:false,fullscreenControl:true,clickableIcons:false});
+      if(profile.role==='passenger')liveMap.addListener('click',e=>{if(activeRideId)return;const p={lat:e.latLng.lat(),lng:e.latLng.lng()};if(mapPickMode==='origin')setOriginFromMap(p);else setDest(p.lat,p.lng);});
     }
-    setTimeout(()=>liveMap&&liveMap.invalidateSize(),250);
+    setTimeout(()=>{if(liveMap){google.maps.event.trigger(liveMap,'resize');}},250);
     return liveMap;
   }
   function drawMap(lat,lng,role){
-    const map=ensureLiveMap();if(!map)return;
-    if(!liveMarkers[role])liveMarkers[role]=L.marker([lat,lng]).addTo(map).bindPopup(role==='driver'?'Motorista':'Passageiro');
-    else liveMarkers[role].setLatLng([lat,lng]);
-    {const ms=Object.values(liveMarkers);if(ms.length>1)map.fitBounds(L.featureGroup(ms).getBounds(),{padding:[40,40],maxZoom:16});else map.setView([lat,lng],Math.max(map.getZoom(),15));}
+    const map=ensureLiveMap();if(!map||!GoogleAdvancedMarker)return;
+    const position={lat:Number(lat),lng:Number(lng)};
+    if(!liveMarkers[role])liveMarkers[role]=new GoogleAdvancedMarker({map,position,title:role==='driver'?'Motorista':'Passageiro'});
+    else liveMarkers[role].position=position;
+    const positions=Object.values(liveMarkers).map(m=>m.position).filter(Boolean);
+    if(positions.length>1){const bounds=new google.maps.LatLngBounds();positions.forEach(x=>bounds.extend(x));map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});}
+    else map.setCenter(position);
   }
-  function openRoleMap(){
+  async function openRoleMap(){
     const section=$(profile.role==='driver'?'driverMapSection':'passengerMapSection');
     if(section)section.scrollIntoView({behavior:'smooth',block:'start'});
-    ensureLiveMap();
-    setTimeout(()=>liveMap&&liveMap.invalidateSize(),350);
+    await googleLibsReady;ensureLiveMap();
+    setTimeout(()=>{if(liveMap)google.maps.event.trigger(liveMap,'resize');},350);
   }
   async function sendGps(position){
     const lat=position.coords.latitude,lng=position.coords.longitude;
@@ -325,14 +328,14 @@
     if(!ride||!activeStatuses.includes(ride.status)){
       const had=activeRideId;activeRideId=null;$('passengerLiveTools').classList.add('hidden');$('driverLiveTools').classList.add('hidden');
       if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
-      if(had){const o=profile.role==='driver'?'passenger':'driver';if(liveMarkers[o]){liveMarkers[o].remove();delete liveMarkers[o];}clearRoute();}
+      if(had){const o=profile.role==='driver'?'passenger':'driver';if(liveMarkers[o]){liveMarkers[o].map=null;delete liveMarkers[o];}clearRoute();}
       return;
     }
     const same=activeRideId===ride.id&&liveChannel;activeRideId=ride.id;$('passengerLiveTools').classList.toggle('hidden',profile.role!=='passenger');$('driverLiveTools').classList.toggle('hidden',profile.role!=='driver');
     ensureLiveMap();
     if(ride.driver_latitude&&ride.driver_longitude)drawMap(ride.driver_latitude,ride.driver_longitude,'driver');
     if(ride.passenger_latitude&&ride.passenger_longitude)drawMap(ride.passenger_latitude,ride.passenger_longitude,'passenger');
-    setTimeout(()=>liveMap?.invalidateSize(),150);startGps();if(ride.origin_lat&&ride.dest_lat&&!pins.o){setPin('o',{lat:ride.origin_lat,lng:ride.origin_lng});setPin('d',{lat:ride.dest_lat,lng:ride.dest_lng});}
+    setTimeout(()=>{if(liveMap)google.maps.event.trigger(liveMap,'resize');},150);startGps();if(ride.origin_lat&&ride.dest_lat&&!pins.o){setPin('o',{lat:ride.origin_lat,lng:ride.origin_lng});setPin('d',{lat:ride.dest_lat,lng:ride.dest_lng});}
     if(same)return;await loadRideChat(ride.id);
     if(liveChannel)db.removeChannel(liveChannel);
     liveChannel=db.channel('live-ride-'+ride.id)
@@ -362,35 +365,40 @@
   const km2=(a,b)=>{const t=x=>x*Math.PI/180,h=Math.sin(t(b.lat-a.lat)/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(t(b.lng-a.lng)/2)**2;return 12742*Math.asin(Math.sqrt(h));};
   const place=m=>(m||"Guaíra-PR").replace("-PR",", Paraná");
   async function geocode(q,muni){
-    try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&viewbox=-54.7,-23.8,-53.8,-24.4&q="+encodeURIComponent(q+", "+(muni==="Outro município"?"Paraná":place(muni))));const j=await r.json();return j[0]?{lat:+j[0].lat,lng:+j[0].lon}:null;}catch(e){return null;}
+    try{await googleLibsReady;if(!geocoder)return null;const address=q+', '+(muni==='Outro município'?'Paraná, Brasil':place(muni)+', Brasil');const {results}=await geocoder.geocode({address,region:'BR',componentRestrictions:{country:'BR'}});if(!results?.length)return null;const loc=results[0].geometry.location;return {lat:loc.lat(),lng:loc.lng(),address:results[0].formatted_address};}catch(e){console.warn('Geocodificação:',e);return null;}
   }
   async function reverse(p){
-    try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lng}`);const j=await r.json();return (j.display_name||"").split(",").slice(0,3).join(",");}catch(e){return "";}
+    try{await googleLibsReady;if(!geocoder)return '';const {results}=await geocoder.geocode({location:p});return results?.[0]?.formatted_address||'';}catch(e){return '';}
   }
-  function setPin(k,p){const m=ensureLiveMap();if(!m||!p)return;if(pins[k])pins[k].setLatLng([p.lat,p.lng]);else pins[k]=L.circleMarker([p.lat,p.lng],{radius:9,color:"#fff",weight:3,fillColor:k==="o"?"#1d6847":"#b42318",fillOpacity:1}).addTo(m).bindTooltip(k==="o"?"Embarque":"Destino");}
-  function clearRoute(){if(routeLine){routeLine.remove();routeLine=null;}Object.values(pins).forEach(m=>m.remove());pins={};}
+  function setPin(k,p){const m=ensureLiveMap();if(!m||!p||!GoogleAdvancedMarker)return;const position={lat:Number(p.lat),lng:Number(p.lng)};if(pins[k])pins[k].position=position;else pins[k]=new GoogleAdvancedMarker({map:m,position,title:k==='o'?'Embarque':'Destino'});}
+  function clearRoute(){if(routeLine){routeLine.setMap(null);routeLine=null;}Object.values(pins).forEach(m=>m.map=null);pins={};}
   async function getQuote(){
     const oTxt=$("origin").value.trim(),dTxt=$("destination").value.trim();
     if(!oTxt||!dTxt){$("quoteInfo").textContent="Informe a saída e o destino.";return null;}
-    $("quoteInfo").textContent="Calculando rota...";
+    $("quoteInfo").textContent="Calculando rota no Google Maps...";
+    await googleLibsReady;if(!GoogleRoute){$("quoteInfo").textContent='Google Maps ainda não está disponível. Confira a chave e as APIs.';return null;}
     if(!originPt)originPt=await geocode(oTxt,profile.municipality);
     if(!destPt)destPt=await geocode(dTxt,$("destinationMunicipality").value);
-    if(!originPt||!destPt){$("quoteInfo").textContent="Endereço não encontrado. Use 📍 e toque no mapa para marcar o destino.";return null;}
+    if(!originPt||!destPt){$("quoteInfo").textContent="Endereço não encontrado. Use o GPS ou marque os pontos no mapa.";return null;}
     try{
-      const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`);
-      const rt=(await r.json()).routes?.[0];if(!rt)throw 0;
-      tripQuote={km:rt.distance/1000,min:rt.duration/60,price:fareFor(rt.distance/1000)};
+      const {routes}=await GoogleRoute.computeRoutes({origin:{lat:originPt.lat,lng:originPt.lng},destination:{lat:destPt.lat,lng:destPt.lng},travelMode:'DRIVING',language:'pt-BR',units:'METRIC',fields:['path','distanceMeters','durationMillis']});
+      const rt=routes?.[0];if(!rt)throw new Error('Rota não encontrada');
+      const km=(rt.distanceMeters||0)/1000,min=(rt.durationMillis||0)/60000;
+      tripQuote={km,min,price:fareFor(km)};
       $("estimate").textContent=money(tripQuote.price);
-      $("quoteInfo").textContent=`${tripQuote.km.toFixed(1)} km • ~${Math.round(tripQuote.min)} min • R$ ${FARE.perKm.toFixed(2).replace(".",",")}/km`;
-      clearRoute();setPin("o",originPt);setPin("d",destPt);
-      const m=ensureLiveMap();if(m){routeLine=L.geoJSON(rt.geometry,{style:{color:"#1d6847",weight:5}}).addTo(m);m.fitBounds(routeLine.getBounds(),{padding:[30,30]});}
+      $("quoteInfo").textContent=`${km.toFixed(1)} km • ~${Math.round(min)} min • R$ ${FARE.perKm.toFixed(2).replace('.',',')}/km`;
+      clearRoute();setPin('o',originPt);setPin('d',destPt);
+      const m=ensureLiveMap();if(m&&rt.path){routeLine=new google.maps.Polyline({path:rt.path,map:m,strokeColor:'#1d6847',strokeOpacity:.95,strokeWeight:5});const bounds=new google.maps.LatLngBounds();rt.path.forEach(pt=>bounds.extend(pt));m.fitBounds(bounds,{top:35,right:35,bottom:35,left:35});}
       return tripQuote;
-    }catch(e){$("quoteInfo").textContent="Não foi possível calcular a rota agora.";return null;}
+    }catch(e){console.error('Erro ao calcular rota:',e);$("quoteInfo").textContent="Não foi possível calcular a rota. Confira se a Routes API está ativada e restrita corretamente.";return null;}
   }
   $("origin").addEventListener("input",()=>{originPt=null;tripQuote=null;});
   $("destination").addEventListener("input",()=>{destPt=null;tripQuote=null;});
   $("destinationMunicipality").addEventListener("change",()=>{destPt=null;tripQuote=null;});
   $("quoteBtn").onclick=getQuote;
+  $("pickOriginMap").onclick=()=>{mapPickMode='origin';openRoleMap();$("quoteInfo").textContent='Toque no mapa para marcar o local de saída.';};
+  $("pickDestinationMap").onclick=()=>{mapPickMode='destination';openRoleMap();$("quoteInfo").textContent='Toque no mapa para marcar o destino.';};
+  async function setOriginFromMap(p){originPt=p;$("origin").value='Ponto marcado no mapa';setPin('o',p);const a=await reverse(p);if(a)$("origin").value=a;if(destPt)getQuote();else $("quoteInfo").textContent='Saída marcada. Agora marque o destino no mapa.';}
   $("useGps").onclick=()=>{
     if(!navigator.geolocation){msg("GPS não disponível.",true);return;}
     navigator.geolocation.getCurrentPosition(async pos=>{
@@ -409,11 +417,11 @@
     db.from("profiles").update({last_lat:lat,last_lng:lng,last_seen:new Date().toISOString()}).eq("id",currentUser.id).then(({error})=>{if(error){profOff=true;msg("Posição não enviada ao monitoramento: "+error.message,true);}});
   }
   async function showNearbyDrivers(){
-    if(!liveMap||profile.role!=="passenger"||activeRideId)return;
+    await googleLibsReady;if(!liveMap||!GoogleAdvancedMarker||profile.role!=="passenger"||activeRideId)return;
     const {data,error}=await db.from("profiles").select("last_lat,last_lng").eq("role","driver").eq("is_online",true).eq("driver_approved",true).gte("last_seen",new Date(Date.now()-120000).toISOString());
     if(error||!data)return;
-    nearMk.forEach(m=>m.remove());
-    nearMk=data.filter(d=>d.last_lat).map(d=>L.marker([d.last_lat,d.last_lng],{icon:L.divIcon({html:"🚗",className:"car-ico",iconSize:[24,24]})}).addTo(liveMap));
+    nearMk.forEach(m=>m.map=null);
+    nearMk=data.filter(d=>d.last_lat&&d.last_lng).map(d=>new GoogleAdvancedMarker({map:liveMap,position:{lat:Number(d.last_lat),lng:Number(d.last_lng)},title:'Motorista online'}));
     $("passengerLocationStatus").textContent=nearMk.length?nearMk.length+" motorista(s) online por perto.":"Nenhum motorista online agora.";
   }
   async function renderMyRide(r){
@@ -462,6 +470,7 @@
       clearTimeout(rtTimer);rtTimer=setTimeout(()=>profile.role==="driver"?refreshDriver():refreshPassenger(),400);
     }).subscribe();
   }
+  googleLibsReady.then(ok=>{if(!ok)return;if(profile){ensureLiveMap();if(profile.role==="admin")renderMonitor();}});
   window.openRoleMap=()=>openRoleMap();
 
   // ===== Monitoramento ao vivo (ADM) =====
@@ -479,27 +488,28 @@
     renderMonitor();
   }
   function renderMonitor(){
-    if(!window.L||!$("adminMap"))return;
+    if(!GoogleMap||!$("adminMap"))return;
     const f=$("monFilter").value;
     const rows=monData.filter(x=>f==="all"||(f==="online"&&x.is_online)||(f==="busy"&&x.ride));
     $("monCount").textContent=monData.filter(x=>x.is_online).length;
-    if(!adminMap){adminMap=L.map("adminMap").setView([-24.08,-54.26],12);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminMap);}
-    setTimeout(()=>adminMap.invalidateSize(),150);
+    if(!adminMap){adminMap=new GoogleMap($("adminMap"),{center:{lat:-24.08,lng:-54.26},zoom:12,mapId:"DEMO_MAP_ID",mapTypeControl:false,streetViewControl:false});}
+    setTimeout(()=>google.maps.event.trigger(adminMap,"resize"),150);
     const keep=new Set();
     rows.filter(x=>x.last_lat).forEach(x=>{
-      keep.add(x.id);const ll=[x.last_lat,x.last_lng],col=!x.is_online?"#9aa5a0":x.ride?"#b42318":isLive(x)?"#1d6847":"#d7b56d";
-      if(monMarkers[x.id]){monMarkers[x.id].setLatLng(ll).setStyle({fillColor:col}).setTooltipContent(escapeHtml(x.full_name||"Motorista"));}
-      else monMarkers[x.id]=L.circleMarker(ll,{radius:11,color:"#fff",weight:3,fillColor:col,fillOpacity:1}).addTo(adminMap).bindTooltip(escapeHtml(x.full_name||"Motorista"),{permanent:true,direction:"top",offset:[0,-8]});
+      keep.add(x.id);const position={lat:Number(x.last_lat),lng:Number(x.last_lng)},col=!x.is_online?"#9aa5a0":x.ride?"#b42318":isLive(x)?"#1d6847":"#d7b56d";
+      const icon={path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:col,fillOpacity:1,strokeColor:"#ffffff",strokeWeight:2};
+      if(monMarkers[x.id])monMarkers[x.id].setOptions({position,icon,title:x.full_name||"Motorista"});
+      else monMarkers[x.id]=new google.maps.Marker({map:adminMap,position,icon,title:x.full_name||"Motorista"});
     });
-    Object.keys(monMarkers).forEach(id=>{if(!keep.has(id)){monMarkers[id].remove();delete monMarkers[id];}});
-    if(!monFitted&&keep.size){adminMap.fitBounds(L.featureGroup(Object.values(monMarkers)).getBounds(),{padding:[40,40],maxZoom:16});monFitted=true;}
+    Object.keys(monMarkers).forEach(id=>{if(!keep.has(id)){monMarkers[id].setMap(null);delete monMarkers[id];}});
+    if(!monFitted&&keep.size){const bounds=new google.maps.LatLngBounds();Object.values(monMarkers).forEach(m=>bounds.extend(m.getPosition()));adminMap.fitBounds(bounds);monFitted=true;}
     $("monList").innerHTML=rows.map(x=>{
       const st=!x.is_online?'<span class="admin-badge">Offline</span>':x.ride?'<span class="admin-badge red">Em corrida</span>':'<span class="admin-badge">Livre</span>';
       const sig=x.is_online?(isLive(x)?'<span class="admin-badge">GPS ao vivo</span>':'<span class="admin-badge warn">Sem sinal GPS</span>'):"";
       const pos=x.last_lat?`${(+x.last_lat).toFixed(6)}, ${(+x.last_lng).toFixed(6)}`:"sem posição";
       return `<article class="admin-record"><div class="admin-record-main">${x.photo_url?`<img class="admin-avatar" src="${escapeHtml(x.photo_url)}" alt="">`:'<div class="admin-avatar">🏹</div>'}<div><b>${escapeHtml(x.full_name||"Sem nome")}</b><p>${escapeHtml(x.village||"")} • ${escapeHtml(x.phone||"sem telefone")}</p><p>${st} ${sig}</p>${x.ride?`<p>${escapeHtml(x.ride.origin)} → ${escapeHtml(x.ride.destination)}</p>`:""}<p>📍 ${pos} • ${ago(x.last_seen)}</p></div></div><div class="admin-record-actions">${x.last_lat?`<button type="button" class="secondary" data-mon-focus="${x.id}">Ver no mapa</button> <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.last_lat},${x.last_lng}" style="display:block;text-align:center;margin-top:6px;font-size:12px">Abrir no Google Maps</a>`:""}</div></article>`;
     }).join("")||'<div class="admin-empty">Nenhum motorista neste filtro.</div>';
-    $("monList").querySelectorAll("[data-mon-focus]").forEach(b=>b.onclick=()=>{const m=monMarkers[b.dataset.monFocus];if(m){$("adminMap").scrollIntoView({behavior:"smooth",block:"center"});adminMap.setView(m.getLatLng(),17);m.openTooltip();}});
+    $("monList").querySelectorAll("[data-mon-focus]").forEach(b=>b.onclick=()=>{const m=monMarkers[b.dataset.monFocus];if(m){$("adminMap").scrollIntoView({behavior:"smooth",block:"center"});adminMap.setCenter(m.getPosition());adminMap.setZoom(17);}});
   }
   function startMonitor(){
     loadMonitor();
@@ -510,7 +520,7 @@
   }
   function stopMonitor(){if(monChannel){db.removeChannel(monChannel);monChannel=null;}if(monTimer){clearInterval(monTimer);monTimer=null;}}
   $("monFilter").onchange=renderMonitor;
-  $("monFit").onclick=()=>{if(adminMap&&Object.keys(monMarkers).length)adminMap.fitBounds(L.featureGroup(Object.values(monMarkers)).getBounds(),{padding:[40,40],maxZoom:16});};
+  $("monFit").onclick=()=>{if(adminMap&&Object.keys(monMarkers).length){const bounds=new google.maps.LatLngBounds();Object.values(monMarkers).forEach(m=>bounds.extend(m.getPosition()));adminMap.fitBounds(bounds);}};
   // envio de posição do motorista (inclui durante corridas) + batimento a cada 20s
   setInterval(()=>{if(profile&&profile.role==="driver"&&isOnline&&myPos)trackDriver(myPos.lat,myPos.lng,true);},20000);
   document.querySelectorAll(".locBtn").forEach(b=>b.onclick=()=>{stopGps();startGps();});
