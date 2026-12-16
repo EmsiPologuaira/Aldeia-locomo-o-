@@ -4,9 +4,199 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153d2a">
-  <title>Aldeiaygua Guerojaha | Mobilidade Indígena</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23123d2b'/%3E%3Cpath d='M32 8 56 32 32 56 8 32Z' fill='none' stroke='%23d7b56d' stroke-width='5'/%3E%3Cpath d='M32 20 44 32 32 44 20 32Z' fill='%23b4502a'/%3E%3C/svg%3E">
+  <title>Mobilidade Indígena</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await(a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key:"AIzaSyAwZzlRtSsUfeR3dur1W7v-g_ok8jZMT3M",v:"weekly",language:"pt-BR",region:"BR"});
+  /* Mapa gratuito: Leaflet + OpenStreetMap, rotas OSRM e enderecos Nominatim.
+     Camada de compatibilidade para o restante do aplicativo, sem chave e sem faturamento. */
+  (function(){
+    function pt(p){
+      if(!p) return null;
+      var lat = typeof p.lat === 'function' ? p.lat() : Number(p.lat);
+      var lng = typeof p.lng === 'function' ? p.lng() : Number(p.lng);
+      if(!isFinite(lat) || !isFinite(lng)) return null;
+      return {lat:lat, lng:lng};
+    }
+    function ll(p){ var q=pt(p); return q ? [q.lat, q.lng] : null; }
+    if(window.L && L.Icon && L.Icon.Default){
+      L.Icon.Default.imagePath = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/';
+    }
+    function OSMMap(el, opts){
+      opts = opts || {};
+      this._el = el;
+      var center = pt(opts.center) || {lat:-24.08, lng:-54.26};
+      this._leaflet = L.map(el, {zoomControl:true, attributionControl:true})
+        .setView([center.lat, center.lng], opts.zoom || 13);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+      }).addTo(this._leaflet);
+      var self = this;
+      setTimeout(function(){ self._leaflet.invalidateSize(); }, 250);
+    }
+    OSMMap.prototype.addListener = function(name, handler){
+      if(name === 'click'){
+        this._leaflet.on('click', function(e){
+          handler({latLng:{lat:function(){return e.latlng.lat;}, lng:function(){return e.latlng.lng;}}});
+        });
+      }
+      return this;
+    };
+    OSMMap.prototype.setCenter = function(p){
+      var q = pt(p); if(q) this._leaflet.panTo([q.lat, q.lng]); return this;
+    };
+    OSMMap.prototype.setZoom = function(z){ this._leaflet.setZoom(z); return this; };
+    OSMMap.prototype.fitBounds = function(bounds, padding){
+      var pts = (bounds && bounds._points) ? bounds._points : [];
+      if(!pts.length) return this;
+      if(pts.length === 1){ this._leaflet.setView([pts[0].lat, pts[0].lng], Math.max(this._leaflet.getZoom(), 14)); return this; }
+      var pad = 40;
+      if(padding && typeof padding === 'object') pad = Math.max(padding.top||0, padding.left||0, 20);
+      this._leaflet.fitBounds(pts.map(function(q){return [q.lat, q.lng];}), {padding:[pad, pad]});
+      return this;
+    };
+    function makeMarker(opts){
+      opts = opts || {};
+      this._position = pt(opts.position);
+      this._title = opts.title || '';
+      this._icon = opts.icon || null;
+      this._map = null;
+      this._layer = null;
+      this._build();
+      if(opts.map) this.map = opts.map;
+    }
+    makeMarker.prototype._build = function(){
+      if(this._layer && this._map && this._map._leaflet) this._map._leaflet.removeLayer(this._layer);
+      var pos = this._position ? [this._position.lat, this._position.lng] : [0,0];
+      if(this._icon && this._icon.path){
+        this._layer = L.circleMarker(pos, {
+          radius: this._icon.scale || 10,
+          color: this._icon.strokeColor || '#ffffff',
+          weight: this._icon.strokeWeight || 2,
+          fillColor: this._icon.fillColor || '#1d6847',
+          fillOpacity: this._icon.fillOpacity != null ? this._icon.fillOpacity : 1
+        });
+      } else {
+        this._layer = L.marker(pos, {title:this._title});
+      }
+      if(this._title) this._layer.bindTooltip(this._title);
+      if(this._map && this._map._leaflet) this._layer.addTo(this._map._leaflet);
+    };
+    Object.defineProperty(makeMarker.prototype, 'position', {
+      get:function(){ return this._position; },
+      set:function(p){
+        var next = pt(p); if(!next) return;
+        var prev = this._position; this._position = next;
+        if(!this._layer) return;
+        if(!prev || (Math.abs(prev.lat-next.lat) < 1e-7 && Math.abs(prev.lng-next.lng) < 1e-7)){
+          this._layer.setLatLng([next.lat, next.lng]); return;
+        }
+        if(this._anim) cancelAnimationFrame(this._anim);
+        var layer = this._layer, start = performance.now(), dur = 1200, self = this;
+        var step = function(now){
+          var k = Math.min(1, (now-start)/dur);
+          layer.setLatLng([prev.lat + (next.lat-prev.lat)*k, prev.lng + (next.lng-prev.lng)*k]);
+          if(k < 1) self._anim = requestAnimationFrame(step);
+        };
+        this._anim = requestAnimationFrame(step);
+      }
+    });
+    Object.defineProperty(makeMarker.prototype, 'map', {
+      get:function(){ return this._map; },
+      set:function(m){
+        if(this._layer && this._map && this._map._leaflet) this._map._leaflet.removeLayer(this._layer);
+        this._map = m || null;
+        if(this._layer && this._map && this._map._leaflet) this._layer.addTo(this._map._leaflet);
+      }
+    });
+    makeMarker.prototype.setMap = function(m){ this.map = m; };
+    makeMarker.prototype.getPosition = function(){
+      var q = this._position || {lat:0,lng:0};
+      return {lat:function(){return q.lat;}, lng:function(){return q.lng;}};
+    };
+    makeMarker.prototype.setOptions = function(opts){
+      opts = opts || {};
+      if(opts.title) this._title = opts.title;
+      if(opts.icon) this._icon = opts.icon;
+      if(opts.position) this._position = pt(opts.position);
+      this._build();
+      if(opts.map !== undefined) this.map = opts.map;
+    };
+    function Polyline(opts){
+      opts = opts || {};
+      this._map = null;
+      this._layer = L.polyline((opts.path||[]).map(ll).filter(Boolean), {
+        color: opts.strokeColor || '#1d6847',
+        opacity: opts.strokeOpacity != null ? opts.strokeOpacity : 0.95,
+        weight: opts.strokeWeight || 5
+      });
+      if(opts.map) this.setMap(opts.map);
+    }
+    Polyline.prototype.setMap = function(m){
+      if(this._map && this._map._leaflet) this._map._leaflet.removeLayer(this._layer);
+      this._map = m || null;
+      if(this._map && this._map._leaflet) this._layer.addTo(this._map._leaflet);
+    };
+    function LatLngBounds(){ this._points = []; }
+    LatLngBounds.prototype.extend = function(p){ var q = pt(p); if(q) this._points.push(q); return this; };
+    function Geocoder(){}
+    Geocoder.prototype.geocode = async function(req){
+      req = req || {};
+      if(req.location){
+        var q = pt(req.location);
+        var r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=pt-BR&lat=' + q.lat + '&lon=' + q.lng);
+        var d = await r.json();
+        if(!d || !d.display_name) return {results:[]};
+        return {results:[{formatted_address:d.display_name, geometry:{location:{lat:function(){return Number(d.lat);}, lng:function(){return Number(d.lon);}}}}]};
+      }
+      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=' + encodeURIComponent(req.address || '');
+      var r2 = await fetch(url);
+      var arr = await r2.json();
+      if(!arr || !arr.length) return {results:[]};
+      var first = arr[0];
+      return {results:[{formatted_address:first.display_name, geometry:{location:{lat:function(){return Number(first.lat);}, lng:function(){return Number(first.lon);}}}}]};
+    };
+    function haversineKm(a, b){
+      var R=6371, dLat=(b.lat-a.lat)*Math.PI/180, dLng=(b.lng-a.lng)*Math.PI/180;
+      var s=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+      return 2*R*Math.asin(Math.sqrt(s));
+    }
+    var Route = {
+      computeRoutes: async function(req){
+        var o = pt(req.origin), d = pt(req.destination);
+        try{
+          var url = 'https://router.project-osrm.org/route/v1/driving/' + o.lng + ',' + o.lat + ';' + d.lng + ',' + d.lat + '?overview=full&geometries=geojson';
+          var r = await fetch(url);
+          var data = await r.json();
+          var route = data && data.routes && data.routes[0];
+          if(!route) throw new Error('Rota nao encontrada');
+          var path = (route.geometry && route.geometry.coordinates || []).map(function(c){return {lat:c[1], lng:c[0]};});
+          return {routes:[{distanceMeters:route.distance, durationMillis:route.duration*1000, path:path}]};
+        }catch(e){
+          var km = haversineKm(o, d) * 1.3;
+          return {routes:[{distanceMeters:km*1000, durationMillis:(km/40)*3600000, path:[o, d]}]};
+        }
+      }
+    };
+    window.google = window.google || {};
+    window.google.maps = {
+      Map: OSMMap,
+      Marker: makeMarker,
+      Polyline: Polyline,
+      LatLngBounds: LatLngBounds,
+      SymbolPath: {CIRCLE:'circle'},
+      event: {trigger:function(map, name){ if(map && map._leaflet && name==='resize') map._leaflet.invalidateSize(); }},
+      importLibrary: function(name){
+        if(name === 'maps') return Promise.resolve({Map:OSMMap});
+        if(name === 'marker') return Promise.resolve({AdvancedMarkerElement:makeMarker});
+        if(name === 'routes') return Promise.resolve({Route:Route});
+        if(name === 'geocoding') return Promise.resolve({Geocoder:Geocoder});
+        return Promise.resolve({});
+      }
+    };
+  })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -67,16 +257,50 @@
     @media print{body *{visibility:hidden!important}#printBadge,#printBadge *{visibility:visible!important}#printBadge{position:absolute;left:0;top:0;width:85mm!important;max-width:none!important}#driverBadge button{display:none!important}}
   .car-ico{font-size:22px;line-height:24px;text-align:center}
 @media print{body *{visibility:hidden}#printBadge,#printBadge *{visibility:visible}#printBadge{position:absolute;left:50%;top:10px;transform:translateX(-50%)}}
+
+    /* ===== Grafismos indígenas (inspiração geométrica Ava Guarani) ===== */
+    :root{--terra:#b4502a;--urucum:#a52d25;--cream:#f7ecd2}
+    body{background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 7 49 28 28 49 7 28Z' fill='none' stroke='%231d6847' stroke-opacity='.08' stroke-width='2'/%3E%3Cpath d='M28 18 38 28 28 38 18 28Z' fill='none' stroke='%23b4502a' stroke-opacity='.07' stroke-width='2'/%3E%3Ccircle cx='28' cy='28' r='2' fill='%23d7b56d' fill-opacity='.18'/%3E%3C/svg%3E")}
+    header{position:relative;border-bottom:0;padding-bottom:38px;background:linear-gradient(125deg,#0d2f21,#1b6243)}
+    header::after,footer::before,.hero::after,.admin-welcome::after,.driver-online-card::after{
+      content:"";position:absolute;left:0;right:0;height:14px;pointer-events:none;
+      background:
+        linear-gradient(135deg,var(--gold) 25%,transparent 25%) -7px 0/14px 14px,
+        linear-gradient(225deg,var(--terra) 25%,transparent 25%) -7px 0/14px 14px,
+        linear-gradient(315deg,var(--gold) 25%,transparent 25%) 0 0/14px 14px,
+        linear-gradient(45deg,var(--terra) 25%,transparent 25%) 0 0/14px 14px;
+      background-color:#0d2f21;
+    }
+    header::after{bottom:0}
+    header h1{letter-spacing:-.3px}
+    header p{color:#e8d9b8}
+    .card{position:relative}
+    .card::before{content:"";position:absolute;top:0;left:18px;right:18px;height:5px;border-radius:0 0 6px 6px;pointer-events:none;
+      background:repeating-linear-gradient(90deg,var(--terra) 0 12px,var(--gold) 12px 24px,var(--forest2) 24px 36px,var(--cream) 36px 42px)}
+    .hero{position:relative;padding-bottom:34px;overflow:hidden}
+    .hero::after{bottom:0}
+    .hero-kicker{color:var(--terra)}
+    .section-head h3::before,.driver-section-heading h3::before{content:"◆ ";color:var(--terra);font-size:.72em;vertical-align:2px}
+    .pill{background:var(--cream);color:#7a4a12;border:1px solid #ecd9ac}
+    button{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+    button.secondary{box-shadow:inset 0 -3px 0 rgba(180,80,42,.25)}
+    .admin-welcome,.driver-online-card{position:relative;overflow:hidden;padding-bottom:36px}
+    .admin-welcome::after,.driver-online-card::after{bottom:0}
+    .event-card{border-left:5px solid var(--terra)}
+    footer{position:relative;padding-top:34px}
+    footer::before{top:0}
+    .price{color:var(--terra)}
+    .live-map{border:2px solid #cfe0d2;outline:3px solid var(--cream)}
   </style>
 </head>
 <body>
-<header><div class="wrap"><div><h1>🏹 Aldeiaygua Guerojaha</h1><p>Mobilidade e conexão nas aldeias Ava Guarani</p></div><button id="logoutBtn" class="secondary hidden">Sair</button></div></header>
+<header><div class="wrap"><div><h1>🏹 Mobilidade Indígena</h1><p>Mobilidade e conexão nas aldeias Ava Guarani</p></div><button id="logoutBtn" class="secondary hidden">Sair</button></div></header>
 <main>
   <div id="configWarning" class="notice">Antes de usar: preencha SUPABASE_URL e SUPABASE_ANON_KEY no código deste arquivo. Não coloque a chave service_role no HTML.</div>
   <div id="message" role="status"></div>
 
   <section id="authCard" class="card">
-    <div class="hero-kicker">Conexão comunitária</div><h2>Bem-vindo ao Aldeiaygua Guerojaha</h2><p class="muted">Mobilidade com respeito, segurança e valorização da cultura Ava Guarani.</p>
+    <div class="hero-kicker">Conexão comunitária</div><h2>Bem-vindo à Mobilidade Indígena</h2><p class="muted">Mobilidade com respeito, segurança e valorização da cultura Ava Guarani.</p>
     <div class="tabs">
       <button id="loginTab" type="button">Entrar</button>
       <button id="signupTab" type="button" class="secondary">Criar cadastro</button>
@@ -103,12 +327,12 @@
   </section>
 
   <section id="verifyCard" class="card hidden"></section>
-  <section id="passengerTermsPanel" class="hidden"><div class="card"><h2>Termo de Uso e Compromisso do Passageiro</h2><p>Para usar o Aldeiaygua Guerojaha, leia e aceite este termo.</p><div id="passengerTermBody"></div><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="passengerTermsCheck" type="checkbox" style="width:auto;margin-top:3px"> Declaro que li, compreendi e aceito este termo.</label><button id="acceptPassengerTermsBtn" type="button" style="width:100%;margin-top:12px" disabled>Confirmar aceitação</button></div></section>
+  <section id="passengerTermsPanel" class="hidden"><div class="card"><h2>Termo de Uso e Compromisso do Passageiro</h2><p>Para usar a Mobilidade Indígena, leia e aceite este termo.</p><div id="passengerTermBody"></div><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="passengerTermsCheck" type="checkbox" style="width:auto;margin-top:3px"> Declaro que li, compreendi e aceito este termo.</label><button id="acceptPassengerTermsBtn" type="button" style="width:100%;margin-top:12px" disabled>Confirmar aceitação</button></div></section>
 
   <section id="driverTermsPanel" class="hidden">
     <div class="card">
       <h2>Termo de Compromisso e Respeito à Cultura Guarani</h2>
-      <p>Para atuar como motorista no Aldeiaygua Guerojaha, é obrigatório ler e aceitar este compromisso individual.</p>
+      <p>Para atuar como motorista na Mobilidade Indígena, é obrigatório ler e aceitar este compromisso individual.</p>
       <div id="driverTermBody"><h3>1. Respeito aos povos indígenas</h3><p>Respeitar a identidade, a organização social, os costumes, as línguas, as crenças e as tradições do povo Guarani e de cada comunidade.</p>
       <h3>2. Atendimento sem discriminação</h3><ul><li>Oferecer atendimento digno e igualitário a todos.</li><li>Não questionar, constranger, humilhar ou menosprezar passageiros por serem indígenas, por sua aparência, língua, vestimenta, religião ou origem.</li><li>Não fazer piadas ofensivas, comentários preconceituosos ou discriminação.</li><li>Não julgar o motivo da viagem, desde que seja lícito e respeite as condições de segurança.</li><li>Tratar crianças, jovens, mulheres, idosos e pessoas com deficiência com atenção e respeito.</li></ul>
       <h3>3. Respeito às comunidades</h3><p>Respeitar as lideranças, as orientações legítimas, os espaços comunitários, culturais e religiosos. Não entrar em locais restritos nem fotografar ou gravar pessoas sem autorização.</p>
@@ -147,7 +371,7 @@
         <div>
           <div class="hero-kicker">CENTRAL DE OPERAÇÕES</div>
           <h2>Painel administrativo</h2>
-          <p class="muted">Gestão operacional do Aldeiaygua Guerojaha</p>
+          <p class="muted">Gestão operacional da Mobilidade Indígena</p>
         </div>
         <div class="admin-top-actions">
           <span class="admin-live"><i></i> Conectado</span>
@@ -253,7 +477,7 @@
     <div class="driver-help-note"><strong>🤝 Compromisso com as comunidades</strong><p>Atenda com respeito à cultura Guarani, sem discriminação ou menosprezo. Dirija com responsabilidade e preserve a privacidade dos passageiros.</p></div>
   </section>
   <div id="termModal" class="hidden" style="position:fixed;inset:0;background:#000a;z-index:9999;overflow:auto;padding:16px"><div class="card" style="max-width:640px;margin:auto"><div id="termModalBody"></div><button type="button" id="termModalClose" style="width:100%">Fechar</button></div></div>
-  <footer>Aldeiaygua Guerojaha • Mobilidade Indígena Ava Guarani</footer>
+  <footer>Mobilidade Indígena • Conexão nas aldeias Ava Guarani</footer>
 </main>
 <script>
 (() => {
@@ -278,7 +502,7 @@
   let mode = "login", currentUser = null, profile = null, isOnline = false, refreshTimer = null;
   let activeRideId=null, geoWatch=null, liveChannel=null, liveMap=null, liveMarkers={}, voiceRecorder=null, voiceChunks=[];
   let GoogleMap=null, GoogleAdvancedMarker=null, GoogleRoute=null, geocoder=null, mapPickMode='destination';
-  const googleLibsReady=Promise.all([google.maps.importLibrary('maps'),google.maps.importLibrary('marker'),google.maps.importLibrary('routes'),google.maps.importLibrary('geocoding')]).then(([maps,markers,routes,geo])=>{GoogleMap=maps.Map;GoogleAdvancedMarker=markers.AdvancedMarkerElement;GoogleRoute=routes.Route;geocoder=new geo.Geocoder();return true;}).catch(e=>{console.error('Google Maps não carregou:',e);msg('Não foi possível carregar o Google Maps. Confira a chave, o faturamento e as restrições no Google Cloud.',true);return false;});
+  const googleLibsReady=Promise.all([google.maps.importLibrary('maps'),google.maps.importLibrary('marker'),google.maps.importLibrary('routes'),google.maps.importLibrary('geocoding')]).then(([maps,markers,routes,geo])=>{GoogleMap=maps.Map;GoogleAdvancedMarker=markers.AdvancedMarkerElement;GoogleRoute=routes.Route;geocoder=new geo.Geocoder();return true;}).catch(e=>{console.error('Mapa não carregou:',e);msg('Não foi possível carregar o mapa. Confira sua conexão com a internet.',true);return false;});
   const activeStatuses=["accepted","arrived","in_progress"];
   function ensureLiveMap(){
     if(!GoogleMap||!profile)return null;
@@ -296,7 +520,9 @@
     if(!liveMarkers[role])liveMarkers[role]=new GoogleAdvancedMarker({map,position,title:role==='driver'?'Motorista':'Passageiro'});
     else liveMarkers[role].position=position;
     const positions=Object.values(liveMarkers).map(m=>m.position).filter(Boolean);
-    if(positions.length>1){const bounds=new google.maps.LatLngBounds();positions.forEach(x=>bounds.extend(x));map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});}
+    if(positions.length>1){
+      if(Date.now()-lastMapFit>12000){lastMapFit=Date.now();const bounds=new google.maps.LatLngBounds();positions.forEach(x=>bounds.extend(x));map.fitBounds(bounds,{top:40,right:40,bottom:40,left:40});}
+    }
     else map.setCenter(position);
   }
   async function openRoleMap(){
@@ -310,11 +536,11 @@
     drawMap(lat,lng,profile.role);myPos={lat,lng};trackDriver(lat,lng);
     const status=$(profile.role+'LocationStatus');
     if(!activeRideId){if(status)status.textContent='Sua localização está atualizada no mapa deste aparelho. Só será compartilhada com outra pessoa durante uma corrida ativa.';return;}
-    if(Date.now()-lastGpsSent<5000)return;lastGpsSent=Date.now();
+    if(Date.now()-lastGpsSent<3000)return;lastGpsSent=Date.now();
     const patch=profile.role==='driver'?{driver_latitude:lat,driver_longitude:lng,location_updated_at:new Date().toISOString()}:{passenger_latitude:lat,passenger_longitude:lng,location_updated_at:new Date().toISOString()};
     const {error}=await db.from('rides').update(patch).eq('id',activeRideId);
     if(error){console.warn('GPS não enviado:',error.message);if(status)status.textContent='GPS local ativo, mas não foi possível compartilhar na corrida.';return;}
-    if(status)status.textContent='Sua localização está sendo compartilhada nesta corrida.';
+    if(status&&profile.role==='driver')status.textContent='Sua localização está sendo compartilhada nesta corrida.';
   }
   function startGps(){
     if(geoWatch!==null)return;
@@ -324,9 +550,77 @@
     geoWatch=navigator.geolocation.watchPosition(sendGps,err=>{if(status)status.textContent=!window.isSecureContext?'GPS só funciona em endereço https://. Publique o arquivo e abra pelo link.':err.code===1?'Permita o acesso à localização nas configurações do navegador.':'Não foi possível obter o GPS. Verifique o sinal e tente novamente.';console.warn(err.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
   }
   function stopGps(){if(geoWatch!==null){navigator.geolocation.clearWatch(geoWatch);geoWatch=null;}}
+  function liveStatusText(r){
+    const other=profile.role==='driver'?'passenger':'driver';
+    const lat=other==='driver'?r.driver_latitude:r.passenger_latitude;
+    const lng=other==='driver'?r.driver_longitude:r.passenger_longitude;
+    const el=$(profile.role+'LocationStatus');if(!el||!lat||!lng)return;
+    let txt=other==='driver'?'🚗 Motorista em deslocamento':'🧍 Passageiro aguardando';
+    if(myPos&&typeof km2==='function')txt+=' • '+km2(myPos,{lat:Number(lat),lng:Number(lng)}).toFixed(1)+' km de você';
+    if(r.location_updated_at){const s=Math.max(0,Math.round((Date.now()-new Date(r.location_updated_at))/1000));txt+=' • atualizado há '+s+'s';}
+    el.textContent=txt;
+  }
+  function askNotifyPermission(){
+    try{
+      if('Notification' in window && Notification.permission==='default')Notification.requestPermission();
+    }catch(e){}
+  }
+  function notifyPassenger(key,title,body){
+    if(notifiedRideEvents.has(key))return;
+    notifiedRideEvents.add(key);
+    msg('🔔 '+title+' '+body);
+    try{navigator.vibrate&&navigator.vibrate([400,150,400,150,600]);}catch(e){}
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(AC){const a=new AC();[0,350,700].forEach((delay,i)=>{
+        const o=a.createOscillator(),g=a.createGain();
+        o.connect(g);g.connect(a.destination);o.frequency.value=i===2?1320:880;
+        g.gain.value=0.15;o.start(a.currentTime+delay/1000);o.stop(a.currentTime+delay/1000+0.3);
+      });setTimeout(()=>a.close(),1400);}
+    }catch(e){}
+    try{
+      if('Notification' in window && Notification.permission==='granted'){
+        const n=new Notification(title,{body,tag:key,renotify:true});
+        n.onclick=()=>{window.focus();n.close();};
+      }
+    }catch(e){}
+    try{
+      const original=document.title;
+      document.title='🔔 '+title;
+      const restore=()=>{document.title=original;window.removeEventListener('focus',restore);};
+      window.addEventListener('focus',restore);
+      setTimeout(restore,30000);
+    }catch(e){}
+  }
+  function checkPassengerRideEvents(r){
+    if(!r||profile.role!=='passenger')return;
+    if(r.status==='accepted')notifyPassenger(r.id+':accepted','Motorista a caminho!','Sua corrida foi aceita. Acompanhe o deslocamento no mapa.');
+    if(r.status==='arrived')notifyPassenger(r.id+':arrived','Seu motorista chegou!','Ele está no local de embarque esperando você.');
+    if(r.status==='accepted'&&r.driver_latitude&&r.driver_longitude&&typeof km2==='function'){
+      const target=(r.passenger_latitude&&r.passenger_longitude)?{lat:Number(r.passenger_latitude),lng:Number(r.passenger_longitude)}:(r.origin_lat&&r.origin_lng)?{lat:Number(r.origin_lat),lng:Number(r.origin_lng)}:myPos;
+      if(target){
+        const dist=km2({lat:Number(r.driver_latitude),lng:Number(r.driver_longitude)},target);
+        if(dist<=0.2)notifyPassenger(r.id+':near','Motorista chegando!','Ele está a menos de 200 metros do local de embarque.');
+      }
+    }
+  }
+  async function pollLiveRide(){
+    if(!activeRideId)return;
+    const {data,error}=await db.from('rides').select('id,driver_latitude,driver_longitude,passenger_latitude,passenger_longitude,origin_lat,origin_lng,location_updated_at,status').eq('id',activeRideId).maybeSingle();
+    if(error||!data)return;
+    if(data.driver_latitude&&data.driver_longitude)drawMap(data.driver_latitude,data.driver_longitude,'driver');
+    if(data.passenger_latitude&&data.passenger_longitude)drawMap(data.passenger_latitude,data.passenger_longitude,'passenger');
+    liveStatusText(data);checkPassengerRideEvents(data);
+  }
+  function startLivePolling(){
+    if(livePollTimer)return;
+    pollLiveRide();
+    livePollTimer=setInterval(pollLiveRide,4000);
+  }
+  function stopLivePolling(){if(livePollTimer){clearInterval(livePollTimer);livePollTimer=null;}}
   async function showLiveRide(ride){
     if(!ride||!activeStatuses.includes(ride.status)){
-      const had=activeRideId;activeRideId=null;$('passengerLiveTools').classList.add('hidden');$('driverLiveTools').classList.add('hidden');
+      const had=activeRideId;activeRideId=null;stopLivePolling();$('passengerLiveTools').classList.add('hidden');$('driverLiveTools').classList.add('hidden');
       if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
       if(had){const o=profile.role==='driver'?'passenger':'driver';if(liveMarkers[o]){liveMarkers[o].map=null;delete liveMarkers[o];}clearRoute();}
       return;
@@ -335,11 +629,11 @@
     ensureLiveMap();
     if(ride.driver_latitude&&ride.driver_longitude)drawMap(ride.driver_latitude,ride.driver_longitude,'driver');
     if(ride.passenger_latitude&&ride.passenger_longitude)drawMap(ride.passenger_latitude,ride.passenger_longitude,'passenger');
-    setTimeout(()=>{if(liveMap)google.maps.event.trigger(liveMap,'resize');},150);startGps();if(ride.origin_lat&&ride.dest_lat&&!pins.o){setPin('o',{lat:ride.origin_lat,lng:ride.origin_lng});setPin('d',{lat:ride.dest_lat,lng:ride.dest_lng});}
+    setTimeout(()=>{if(liveMap)google.maps.event.trigger(liveMap,'resize');},150);startGps();startLivePolling();liveStatusText(ride);if(ride.origin_lat&&ride.dest_lat&&!pins.o){setPin('o',{lat:ride.origin_lat,lng:ride.origin_lng});setPin('d',{lat:ride.dest_lat,lng:ride.dest_lng});}
     if(same)return;await loadRideChat(ride.id);
     if(liveChannel)db.removeChannel(liveChannel);
     liveChannel=db.channel('live-ride-'+ride.id)
-      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rides',filter:'id=eq.'+ride.id},payload=>{const r=payload.new;if(r.driver_latitude&&r.driver_longitude)drawMap(r.driver_latitude,r.driver_longitude,'driver');if(r.passenger_latitude&&r.passenger_longitude)drawMap(r.passenger_latitude,r.passenger_longitude,'passenger');})
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rides',filter:'id=eq.'+ride.id},payload=>{const r=payload.new;if(r.driver_latitude&&r.driver_longitude)drawMap(r.driver_latitude,r.driver_longitude,'driver');if(r.passenger_latitude&&r.passenger_longitude)drawMap(r.passenger_latitude,r.passenger_longitude,'passenger');liveStatusText(r);})
       .on('postgres_changes',{event:'*',schema:'public',table:'ride_messages',filter:'ride_id=eq.'+ride.id},()=>loadRideChat(ride.id)).subscribe();
   }
   async function loadRideChat(rideId){
@@ -357,7 +651,7 @@
   if(!window.isSecureContext){const n=document.createElement("div");n.className="notice";n.innerHTML="<b>Localização bloqueada:</b> o app foi aberto direto do arquivo do celular. O navegador só libera o GPS em endereço <b>https://</b>. Publique o arquivo (GitHub Pages ou Netlify) e abra pelo link.";$("message").before(n);}
   // ===== Melhorias estilo Uber =====
   const FARE={base:5,perKm:2.5,min:10}; // TARIFA PROVISÓRIA: ajuste com a administração
-  let originPt=null,destPt=null,tripQuote=null,routeLine=null,pins={},myPos=null,lastGpsSent=0,lastProf=0,profOff=false,nearMk=[],rtChannel=null,rtTimer=null;
+  let originPt=null,destPt=null,tripQuote=null,routeLine=null,pins={},myPos=null,lastGpsSent=0,lastProf=0,profOff=false,nearMk=[],rtChannel=null,rtTimer=null,livePollTimer=null,lastMapFit=0,notifiedRideEvents=new Set(),currentPassengerRide=null,lastCancelledRide=null;
   const skipRate=new Set(),drvCache={};
   const stepTxt={requested:"🔎 Procurando motorista...",accepted:"🚗 Motorista a caminho",arrived:"📍 Motorista chegou",in_progress:"🛣️ Viagem em andamento"};
   $("estimate").textContent="—";
@@ -375,8 +669,8 @@
   async function getQuote(){
     const oTxt=$("origin").value.trim(),dTxt=$("destination").value.trim();
     if(!oTxt||!dTxt){$("quoteInfo").textContent="Informe a saída e o destino.";return null;}
-    $("quoteInfo").textContent="Calculando rota no Google Maps...";
-    await googleLibsReady;if(!GoogleRoute){$("quoteInfo").textContent='Google Maps ainda não está disponível. Confira a chave e as APIs.';return null;}
+    $("quoteInfo").textContent="Calculando rota no mapa...";
+    await googleLibsReady;if(!GoogleRoute){$("quoteInfo").textContent='O mapa ainda não está disponível. Confira sua conexão com a internet.';return null;}
     if(!originPt)originPt=await geocode(oTxt,profile.municipality);
     if(!destPt)destPt=await geocode(dTxt,$("destinationMunicipality").value);
     if(!originPt||!destPt){$("quoteInfo").textContent="Endereço não encontrado. Use o GPS ou marque os pontos no mapa.";return null;}
@@ -390,7 +684,7 @@
       clearRoute();setPin('o',originPt);setPin('d',destPt);
       const m=ensureLiveMap();if(m&&rt.path){routeLine=new google.maps.Polyline({path:rt.path,map:m,strokeColor:'#1d6847',strokeOpacity:.95,strokeWeight:5});const bounds=new google.maps.LatLngBounds();rt.path.forEach(pt=>bounds.extend(pt));m.fitBounds(bounds,{top:35,right:35,bottom:35,left:35});}
       return tripQuote;
-    }catch(e){console.error('Erro ao calcular rota:',e);$("quoteInfo").textContent="Não foi possível calcular a rota. Confira se a Routes API está ativada e restrita corretamente.";return null;}
+    }catch(e){console.error('Erro ao calcular rota:',e);$("quoteInfo").textContent="Não foi possível calcular a rota. Confira os endereços ou marque os pontos no mapa.";return null;}
   }
   $("origin").addEventListener("input",()=>{originPt=null;tripQuote=null;});
   $("destination").addEventListener("input",()=>{destPt=null;tripQuote=null;});
@@ -424,18 +718,67 @@
     nearMk=data.filter(d=>d.last_lat&&d.last_lng).map(d=>new GoogleAdvancedMarker({map:liveMap,position:{lat:Number(d.last_lat),lng:Number(d.last_lng)},title:'Motorista online'}));
     $("passengerLocationStatus").textContent=nearMk.length?nearMk.length+" motorista(s) online por perto.":"Nenhum motorista online agora.";
   }
+  const CANCEL_FEE={arrivingKm:2,arrivingPct:0.30,arrivedPct:0.50,minFee:5};
+  function cancellationFee(r){
+    const price=Number(r.estimated_price||0);
+    const round2=v=>Math.round(v*100)/100;
+    if(!r.driver_id||r.status==='requested')return{fee:0,label:'Sem multa: nenhum motorista aceitou a corrida ainda.'};
+    if(r.status==='arrived')return{fee:Math.max(CANCEL_FEE.minFee,round2(price*CANCEL_FEE.arrivedPct)),label:'Multa de 50% do valor estimado, porque o motorista já chegou ao local de embarque.'};
+    const target=(r.passenger_latitude&&r.passenger_longitude)?{lat:Number(r.passenger_latitude),lng:Number(r.passenger_longitude)}:(r.origin_lat&&r.origin_lng)?{lat:Number(r.origin_lat),lng:Number(r.origin_lng)}:myPos;
+    if(r.driver_latitude&&r.driver_longitude&&target&&typeof km2==='function'){
+      const dist=km2({lat:Number(r.driver_latitude),lng:Number(r.driver_longitude)},target);
+      if(dist<=CANCEL_FEE.arrivingKm)return{fee:Math.max(CANCEL_FEE.minFee,round2(price*CANCEL_FEE.arrivingPct)),label:'Multa de 30% do valor estimado, porque o motorista já está chegando ('+dist.toFixed(1)+' km do embarque).'};
+      return{fee:0,label:'Sem multa: o motorista ainda está a '+dist.toFixed(1)+' km do embarque.'};
+    }
+    return{fee:0,label:'Sem multa neste momento.'};
+  }
+  function renderCancelledCard(r){
+    const fee=Number(r.cancellation_fee||0);
+    $("myRide").innerHTML=`<div class="ride" style="border-color:#f0d5d2;background:#fff8f7"><p><b>❌ Corrida cancelada</b></p><p><b>Saída:</b> ${escapeHtml(r.origin||'')}</p><p><b>Destino:</b> ${escapeHtml(r.destination||'')}</p>${r.cancellation_reason?`<p><b>Motivo:</b> ${escapeHtml(r.cancellation_reason)}${r.cancellation_details?' — '+escapeHtml(r.cancellation_details):''}</p>`:''}${fee>0?`<p><b>Multa por cancelamento:</b> ${money(fee)} <span class="muted">(registrada para acerto com o motorista/administração)</span></p>`:`<p><b>Multa:</b> nenhuma</p>`}<button class="secondary" id="newRideAfterCancel" style="width:100%;margin-top:6px">Solicitar nova corrida</button></div>`;
+    const b=$("newRideAfterCancel");
+    if(b)b.onclick=()=>{lastCancelledRide=null;$("myRide").textContent='Você ainda não tem corrida ativa.';window.scrollTo({top:0,behavior:'smooth'});};
+  }
   async function renderMyRide(r){
-    if(!r){$("myRide").textContent="Você ainda não tem corrida ativa.";return;}
+    currentPassengerRide=r||null;
+    if(!r){if(lastCancelledRide)renderCancelledCard(lastCancelledRide);else $("myRide").textContent="Você ainda não tem corrida ativa.";return;}
     let d=null;
     if(r.driver_id){if(!drvCache[r.driver_id]){const {data}=await db.from("profiles").select("full_name,photo_url,phone").eq("id",r.driver_id).maybeSingle();drvCache[r.driver_id]=data||{};}d=drvCache[r.driver_id];}
     $("myRide").innerHTML=`<div class="ride"><p><b>${stepTxt[r.status]||escapeHtml(r.status)}</b></p>${d&&d.full_name?`<div style="display:flex;gap:10px;align-items:center;margin:8px 0">${d.photo_url?`<img src="${escapeHtml(d.photo_url)}" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover">`:""}<div><b>${escapeHtml(d.full_name)}</b><br><span class="pill">🪪 Credencial ${credNo(r.driver_id)}</span>${d.phone?`<br><a href="tel:${escapeHtml(d.phone)}">📞 Ligar</a>`:""}</div></div>`:""}<p><b>Saída:</b> ${escapeHtml(r.origin)}</p><p><b>Destino:</b> ${escapeHtml(r.destination)} ${r.destination_municipality?"• "+escapeHtml(r.destination_municipality):""}</p>${r.scheduled_at?`<p><b>Agendada:</b> ${fmtDate(r.scheduled_at)}</p>`:""}<p><b>Preço:</b> ${money(r.estimated_price)}${r.distance_km?` <span class="muted">• ${r.distance_km} km • ~${r.duration_min} min</span>`:""}</p>${r.status!=="in_progress"?`<button class="danger" data-cancel="${r.id}" style="width:100%;margin-top:6px">Cancelar corrida</button>`:""}</div>`;
     document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>cancelMyRide(b.dataset.cancel));
   }
-  async function cancelMyRide(id){
-    if(!confirm("Cancelar esta corrida?"))return;
-    const {data,error}=await db.from("rides").update({status:"cancelled"}).eq("id",id).eq("passenger_id",currentUser.id).in("status",["requested","accepted","arrived"]).select();
-    if(error||!data?.length){msg(error?error.message:"Não foi possível cancelar agora.",true);return;}
-    msg("Corrida cancelada.");await refreshPassenger();
+  function cancelMyRide(id){
+    const r=currentPassengerRide;
+    if(!r||r.id!==id)return;
+    const info=cancellationFee(r);
+    const panel=document.createElement('div');
+    panel.className='report-panel';panel.id='cancelPanel';
+    panel.innerHTML=`<b>Cancelar corrida</b>
+      <label>Motivo do cancelamento</label>
+      <select id="cancelReason"><option value="">Selecione o motivo</option><option>Mudei de planos</option><option>Demora do motorista</option><option>Endereço de saída errado</option><option>Problema pessoal ou emergência</option><option>Motorista não chegou / não encontrei</option><option>Outro</option></select>
+      <label>Detalhes (opcional)</label>
+      <textarea id="cancelDetails" rows="2" placeholder="Explique melhor, se quiser"></textarea>
+      <p class="${info.fee>0?'err':'muted'}" style="font-weight:700">${info.fee>0?'⚠ Multa por cancelamento: '+money(info.fee)+'. ':''}${escapeHtml(info.label)}</p>
+      <div class="row"><button class="danger" id="confirmCancel">Confirmar cancelamento</button><button class="secondary" id="backCancel">Voltar</button></div>`;
+    const old=$("cancelPanel");if(old)old.remove();
+    $("myRide").appendChild(panel);
+    panel.scrollIntoView({behavior:'smooth',block:'center'});
+    $("backCancel").onclick=()=>panel.remove();
+    $("confirmCancel").onclick=async()=>{
+      const reason=$("cancelReason").value,details=$("cancelDetails").value.trim();
+      if(!reason){msg("Selecione o motivo do cancelamento.",true);return;}
+      if(reason==='Outro'&&!details){msg("Descreva o motivo do cancelamento.",true);return;}
+      $("confirmCancel").disabled=true;
+      const patch={status:"cancelled",cancellation_reason:reason,cancellation_details:details||null,cancellation_fee:info.fee,cancelled_by:currentUser.id,cancelled_at:new Date().toISOString()};
+      let {data,error}=await db.from("rides").update(patch).eq("id",id).eq("passenger_id",currentUser.id).in("status",["requested","accepted","arrived"]).select();
+      if(error&&/column|schema/i.test(error.message)){
+        ({data,error}=await db.from("rides").update({status:"cancelled"}).eq("id",id).eq("passenger_id",currentUser.id).in("status",["requested","accepted","arrived"]).select());
+        if(!error)msg("Corrida cancelada. Rode o SQL de cancelamento no Supabase para gravar motivo e multa no banco.",true);
+      }
+      if(error||!data?.length){$("confirmCancel").disabled=false;msg(error?error.message:"Não foi possível cancelar agora.",true);return;}
+      lastCancelledRide={...r,...patch};
+      msg(info.fee>0?"Corrida cancelada. Multa registrada: "+money(info.fee)+".":"Corrida cancelada, sem multa.");
+      await refreshPassenger();
+    };
   }
   async function giveUpRide(id){
     if(!confirm("Desistir desta viagem? Ela volta para a fila de solicitações."))return;
@@ -465,8 +808,8 @@
     if(rtChannel)db.removeChannel(rtChannel);
     rtChannel=db.channel("rides-feed-"+currentUser.id).on("postgres_changes",{event:"*",schema:"public",table:"rides"},p=>{
       const r=p.new||{};
-      if(profile.role==="driver"){if(p.eventType==="INSERT"&&r.status==="requested"&&!r.scheduled_at&&isOnline)alertNewRide();}
-      else if(r.passenger_id!==currentUser.id)return;
+      if(profile.role==="driver"){if(p.eventType==="INSERT"&&r.status==="requested"&&!r.scheduled_at&&isOnline)alertNewRide();if(r.status==="cancelled"&&r.driver_id===currentUser.id)notifyPassenger(r.id+':cancelled-driver','Corrida cancelada pelo passageiro', (r.cancellation_reason?'Motivo: '+r.cancellation_reason+'. ':'')+(Number(r.cancellation_fee||0)>0?'Multa registrada: '+money(r.cancellation_fee)+'.':'Sem multa.')); }
+      else if(r.passenger_id!==currentUser.id)return;else checkPassengerRideEvents(r);
       clearTimeout(rtTimer);rtTimer=setTimeout(()=>profile.role==="driver"?refreshDriver():refreshPassenger(),400);
     }).subscribe();
   }
@@ -823,7 +1166,7 @@
   function renderAdminRides(){
     const q=($("adminRideSearch")?.value||"").toLowerCase(),f=$("adminRideFilter")?.value||"all";
     const arr=adminCache.rides.filter(r=>[r.origin,r.destination,r.status,r.destination_municipality].join(" ").toLowerCase().includes(q)&&(f==="all"||r.status===f));
-    $("adminRidesList").innerHTML=arr.map(r=>`<article class="admin-record"><div><b>${escapeHtml(r.origin||"")} → ${escapeHtml(r.destination||"")}</b><p>${escapeHtml(r.destination_municipality||"Destino não especificado")} • ${fmtDate(r.created_at)}</p><p>${r.scheduled_at?"Agendada: "+fmtDate(r.scheduled_at):"Imediata"} • ${money(r.estimated_price)}</p><span class="admin-badge ${r.status==="completed"?"":r.status==="cancelled"?"red":"warn"}">${escapeHtml(rideLabels[r.status]||r.status||"Sem status")}</span></div><div class="admin-record-actions">${["requested","accepted","arrived","in_progress"].includes(r.status)?`<button type="button" class="danger" data-admin-cancel="${r.id}">Cancelar corrida</button>`:""}</div></article>`).join("")||'<div class="admin-empty">Nenhuma corrida corresponde aos filtros.</div>';
+    $("adminRidesList").innerHTML=arr.map(r=>`<article class="admin-record"><div><b>${escapeHtml(r.origin||"")} → ${escapeHtml(r.destination||"")}</b><p>${escapeHtml(r.destination_municipality||"Destino não especificado")} • ${fmtDate(r.created_at)}</p><p>${r.scheduled_at?"Agendada: "+fmtDate(r.scheduled_at):"Imediata"} • ${money(r.estimated_price)}</p>${r.status==="cancelled"&&r.cancellation_reason?`<p>Motivo do cancelamento: ${escapeHtml(r.cancellation_reason)}${Number(r.cancellation_fee||0)>0?" • Multa: "+money(r.cancellation_fee):" • Sem multa"}</p>`:""}<span class="admin-badge ${r.status==="completed"?"":r.status==="cancelled"?"red":"warn"}">${escapeHtml(rideLabels[r.status]||r.status||"Sem status")}</span></div><div class="admin-record-actions">${["requested","accepted","arrived","in_progress"].includes(r.status)?`<button type="button" class="danger" data-admin-cancel="${r.id}">Cancelar corrida</button>`:""}</div></article>`).join("")||'<div class="admin-empty">Nenhuma corrida corresponde aos filtros.</div>';
     document.querySelectorAll("[data-admin-cancel]").forEach(btn=>btn.onclick=async()=>{
       if(!confirm("Confirma cancelar esta corrida? A ação será registrada no status da corrida."))return;
       btn.disabled=true;
@@ -840,10 +1183,10 @@
     const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);msg("Relatório exportado.");
   }
-  function exportRides(){csvDownload("aldeiaygua-corridas.csv",adminCache.rides.map(r=>({id:r.id,origem:r.origin,destino:r.destination,municipio:r.destination_municipality,status:rideLabels[r.status]||r.status,valor:r.estimated_price,criada_em:r.created_at,agendada_para:r.scheduled_at,passageiro_id:r.passenger_id,motorista_id:r.driver_id})));}
+  function exportRides(){csvDownload("mobilidade-indigena-corridas.csv",adminCache.rides.map(r=>({id:r.id,origem:r.origin,destino:r.destination,municipio:r.destination_municipality,status:rideLabels[r.status]||r.status,valor:r.estimated_price,criada_em:r.created_at,agendada_para:r.scheduled_at,passageiro_id:r.passenger_id,motorista_id:r.driver_id})));}
   $("adminExportRides").onclick=exportRides;$("adminExportRides2").onclick=exportRides;
-  $("adminExportDrivers").onclick=()=>csvDownload("aldeiaygua-motoristas.csv",adminCache.drivers.map(d=>({nome:d.full_name,telefone:d.phone,aldeia:d.village,municipio:d.municipality,aprovado:d.driver_approved,online:d.is_online,termo_aceito:d.driver_terms_accepted,aceite_em:d.driver_terms_accepted_at})));
-  $("adminExportPassengers").onclick=()=>csvDownload("aldeiaygua-passageiros.csv",adminCache.passengers.map(p=>({nome:p.full_name,telefone:p.phone,aldeia:p.village,municipio:p.municipality})));
+  $("adminExportDrivers").onclick=()=>csvDownload("mobilidade-indigena-motoristas.csv",adminCache.drivers.map(d=>({nome:d.full_name,telefone:d.phone,aldeia:d.village,municipio:d.municipality,aprovado:d.driver_approved,online:d.is_online,termo_aceito:d.driver_terms_accepted,aceite_em:d.driver_terms_accepted_at})));
+  $("adminExportPassengers").onclick=()=>csvDownload("mobilidade-indigena-passageiros.csv",adminCache.passengers.map(p=>({nome:p.full_name,telefone:p.phone,aldeia:p.village,municipio:p.municipality})));
   ["adminDriverSearch","adminDriverFilter","adminDriverMunicipality"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",renderAdminDrivers));
   ["adminPassengerSearch","adminPassengerMunicipality"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",renderAdminPassengers));
   ["adminRideSearch","adminRideFilter"].forEach(id=>$(id).addEventListener(id.endsWith("Search")?"input":"change",renderAdminRides));
@@ -851,13 +1194,14 @@
   function renderBadge(){
     const url=location.origin+location.pathname+"?verificar="+profile.id,photo=profile.photo_url||"";
     $("driverBadge").classList.remove("hidden");
-    $("driverBadge").innerHTML=`<div id="printBadge" style="max-width:340px;margin:auto;border:2px solid #153d2a;border-radius:18px;overflow:hidden;background:#fff;color:#153d2a;text-align:center"><div style="background:#153d2a;color:#fff;padding:12px"><div style="font-weight:800;font-size:16px">🏹 ALDEIAYGUA GUEROJAHA</div><div style="font-size:11px;letter-spacing:1px">CREDENCIAL DE MOTORISTA</div></div><div style="padding:16px">${photo?`<img src="${escapeHtml(photo)}" alt="Foto do motorista" style="width:120px;height:120px;object-fit:cover;border-radius:14px;border:3px solid #153d2a">`:'<div style="padding:30px 0;font-size:12px">Adicione sua foto de perfil para completar o crachá</div>'}<div style="font-size:19px;font-weight:800;margin-top:10px">${escapeHtml(profile.full_name||"Motorista")}</div><div style="font-size:13px;margin-top:2px">${escapeHtml(profile.village||"Aldeia não informada")} • ${escapeHtml(profile.municipality||"")}</div><div style="margin:12px 0;padding:9px;background:#e8f0ea;border-radius:8px;font-weight:900;font-size:13px">✓ MOTORISTA CREDENCIADO<br>ALDEIAS AVA GUARANI</div><div id="badgeQr" style="display:inline-block"></div><div style="font-size:12px;margin-top:6px;font-weight:700">Nº ${credNo(profile.id)}</div><div style="font-size:10px;margin-top:4px">Aponte a câmera para o QR Code e confira se este motorista é credenciado.</div></div></div><button type="button" onclick="window.print()" style="width:100%;margin-top:10px">🪪 Imprimir / Salvar crachá</button>`;
+    $("driverBadge").innerHTML=`<div id="printBadge" style="max-width:340px;margin:auto;border:2px solid #153d2a;border-radius:18px;overflow:hidden;background:#fff;color:#153d2a;text-align:center"><div style="background:#153d2a;color:#fff;padding:12px"><div style="font-weight:800;font-size:16px">🏹 MOBILIDADE INDÍGENA</div><div style="font-size:11px;letter-spacing:1px">CREDENCIAL DE MOTORISTA</div></div><div style="padding:16px">${photo?`<img src="${escapeHtml(photo)}" alt="Foto do motorista" style="width:120px;height:120px;object-fit:cover;border-radius:14px;border:3px solid #153d2a">`:'<div style="padding:30px 0;font-size:12px">Adicione sua foto de perfil para completar o crachá</div>'}<div style="font-size:19px;font-weight:800;margin-top:10px">${escapeHtml(profile.full_name||"Motorista")}</div><div style="font-size:13px;margin-top:2px">${escapeHtml(profile.village||"Aldeia não informada")} • ${escapeHtml(profile.municipality||"")}</div><div style="margin:12px 0;padding:9px;background:#e8f0ea;border-radius:8px;font-weight:900;font-size:13px">✓ MOTORISTA CREDENCIADO<br>ALDEIAS AVA GUARANI</div><div id="badgeQr" style="display:inline-block"></div><div style="font-size:12px;margin-top:6px;font-weight:700">Nº ${credNo(profile.id)}</div><div style="font-size:10px;margin-top:4px">Aponte a câmera para o QR Code e confira se este motorista é credenciado.</div></div></div><button type="button" onclick="window.print()" style="width:100%;margin-top:10px">🪪 Imprimir / Salvar crachá</button>`;
     if(window.QRCode)new QRCode($("badgeQr"),{text:url,width:96,height:96});
   }
 
   $("scheduledAt").onchange=()=>$("scheduleDateWrap").classList.toggle("hidden",$("scheduledAt").value!=="schedule");
 
   $("requestRide").onclick=async()=>{
+    askNotifyPermission();
     const origin=$("origin").value.trim(), destination=$("destination").value.trim();
     if(!origin||!destination){msg("Informe a saída e o destino.",true);return;}
     let scheduledAt=null;
