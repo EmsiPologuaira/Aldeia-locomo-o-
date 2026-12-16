@@ -63,6 +63,7 @@
     @media(max-width:620px){.driver-topbar{align-items:flex-start}.driver-topbar h2{font-size:24px}.driver-live-indicator{padding:8px 9px;font-size:10px}.driver-profile-card{align-items:flex-start;flex-direction:column}.driver-approval{text-align:left;max-width:none}.driver-online-card{align-items:stretch;flex-direction:column}.driver-online-btn{width:100%}.driver-metrics{gap:7px}.driver-metrics article{padding:11px}.driver-metrics span{font-size:10px}.driver-metrics strong{font-size:18px}.driver-ride-footer{align-items:stretch;flex-direction:column}.driver-ride-footer button{width:100%}}
 
     @media print{body *{visibility:hidden!important}#printBadge,#printBadge *{visibility:visible!important}#printBadge{position:absolute;left:0;top:0;width:85mm!important;max-width:none!important}#driverBadge button{display:none!important}}
+  .car-ico{font-size:22px;line-height:24px;text-align:center}
   </style>
 </head>
 <body>
@@ -116,19 +117,20 @@
 
   <section id="passengerPanel" class="hidden">
     <div class="hero"><div class="hero-kicker">Área do passageiro</div><h2>Para onde vamos hoje?</h2><p>Encontre transporte nas aldeias e organize seus deslocamentos com respeito à comunidade.</p><span class="pill">Guaíra • Terra Roxa • outras localidades</span></div>
+    <div class="card" id="passengerMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando uma corrida for aceita, o mapa mostrará a posição compartilhada do motorista e do passageiro.</p><div id="passengerMap" class="live-map"></div><button type="button" class="secondary locBtn" style="width:100%">📍 Ativar / atualizar minha localização</button><p id="passengerLocationStatus" class="muted">Aguardando uma corrida ativa e autorização de localização.</p></div>
     <div class="card">
       <h2>Solicitar corrida</h2>
       <label for="origin">De onde você sai?</label><input id="origin" placeholder="Ex.: Casa, entrada da aldeia..." required>
       <label for="destination">Para onde você vai?</label><input id="destination" placeholder="Informe o destino" required>
       <div class="row"><div><label for="destinationMunicipality">Município de destino</label><select id="destinationMunicipality"><option value="Guaíra-PR">Guaíra-PR</option><option value="Terra Roxa-PR">Terra Roxa-PR</option><option value="Outro município">Outro município</option></select></div><div><label for="scheduledAt">Quando deseja viajar?</label><select id="scheduledAt"><option value="now">Agora</option><option value="schedule">Agendar para outro horário</option></select></div></div>
       <div id="scheduleDateWrap" class="hidden"><label for="scheduledDate">Data e horário da viagem</label><input id="scheduledDate" type="datetime-local"></div>
-      <div class="notice" style="margin-top:14px">Preço estimado demonstrativo: o valor abaixo é fixo e precisa ser substituído pela tarifa definida pela administração antes de iniciar as corridas reais.</div>
+      <div class="row" style="margin-top:12px"><button type="button" id="useGps" class="secondary">📍 Usar minha localização</button><button type="button" id="quoteBtn" class="secondary">🧭 Calcular preço e rota</button></div><p id="quoteInfo" class="muted">Digite os endereços ou toque no mapa para marcar o destino.</p>
       <div class="muted" style="margin-top:12px">Preço estimado</div><div class="price" id="estimate">R$ 15,00</div>
       <button id="requestRide" style="width:100%">Solicitar transporte</button>
     </div>
     <div class="tabs"><button type="button" class="secondary" onclick="openRoleMap()">🗺️ Aba do mapa</button><button type="button" class="secondary" onclick="document.getElementById('myRide').scrollIntoView({behavior:'smooth'})">🚗 Minha corrida</button></div>
-    <div class="card" id="passengerMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando uma corrida for aceita, o mapa mostrará a posição compartilhada do motorista e do passageiro.</p><div id="passengerMap" class="live-map"></div><p id="passengerLocationStatus" class="muted">Aguardando uma corrida ativa e autorização de localização.</p></div>
-    <div class="card"><h3>Minha corrida</h3><div id="myRide" class="muted">Você ainda não tem corrida ativa.</div><div id="passengerLiveTools" class="live-tools hidden"><h3>💬 Chat com motorista</h3><div id="passengerChat" class="chat-box"></div><div class="chat-compose"><input id="passengerChatInput" placeholder="Digite uma mensagem"><button id="passengerSendChat">Enviar</button></div><div class="row"><button id="passengerVoiceStart" class="secondary">🎙 Gravar voz</button><button id="passengerVoiceStop" class="secondary" disabled>Parar e enviar</button></div><div class="report-panel"><b>⚠ Denunciar situação</b><select id="reportReason"><option value="">Selecione o motivo</option><option>Desrespeito ou discriminação</option><option>Assédio ou ameaça</option><option>Conduta perigosa no trânsito</option><option>Cobrança indevida</option><option>Outro</option></select><textarea id="reportDescription" rows="2" placeholder="Descreva o que aconteceu (opcional)"></textarea><button id="sendReport" class="danger">Enviar denúncia</button></div></div></div>
+    
+    <div class="card"><h3>Minha corrida</h3><div id="myRide" class="muted">Você ainda não tem corrida ativa.</div><div id="rateBox"></div><div id="passengerLiveTools" class="live-tools hidden"><h3>💬 Chat com motorista</h3><div id="passengerChat" class="chat-box"></div><div class="chat-compose"><input id="passengerChatInput" placeholder="Digite uma mensagem"><button id="passengerSendChat">Enviar</button></div><div class="row"><button id="passengerVoiceStart" class="secondary">🎙 Gravar voz</button><button id="passengerVoiceStop" class="secondary" disabled>Parar e enviar</button></div><div class="report-panel"><b>⚠ Denunciar situação</b><select id="reportReason"><option value="">Selecione o motivo</option><option>Desrespeito ou discriminação</option><option>Assédio ou ameaça</option><option>Conduta perigosa no trânsito</option><option>Cobrança indevida</option><option>Outro</option></select><textarea id="reportDescription" rows="2" placeholder="Descreva o que aconteceu (opcional)"></textarea><button id="sendReport" class="danger">Enviar denúncia</button></div></div></div>
     <div class="card"><div class="section-head"><h3>Eventos nas aldeias</h3><span class="pill">Agenda comunitária</span></div><div id="passengerEvents" class="muted">Carregando eventos...</div></div>
   </section>
 
@@ -147,6 +149,7 @@
       </div>
       <nav class="admin-nav" aria-label="Módulos administrativos">
         <button type="button" class="active" data-admin-tab="overview">Visão geral</button>
+        <button type="button" data-admin-tab="monitor">📡 Monitoramento</button>
         <button type="button" data-admin-tab="drivers">Motoristas</button>
         <button type="button" data-admin-tab="passengers">Passageiros</button>
         <button type="button" data-admin-tab="rides">Corridas</button>
@@ -173,6 +176,15 @@
           <article class="admin-panel-card"><div class="admin-card-head"><div><h3>Últimas corridas</h3><p>Movimentações mais recentes</p></div><button class="link-button" data-admin-go="rides">Ver todas →</button></div><div id="adminRecentRides" class="admin-list">Carregando...</div></article>
           <article class="admin-panel-card"><div class="admin-card-head"><div><h3>Motoristas para analisar</h3><p>Cadastros que aguardam aprovação</p></div><button class="link-button" data-admin-go="drivers">Ver motoristas →</button></div><div id="adminPendingDrivers" class="admin-list">Carregando...</div></article>
         </div>
+      </section>
+
+      <section class="admin-view hidden" id="adminView-monitor">
+        <div class="admin-section-title"><div><h3>Monitoramento ao vivo</h3><p>Posição exata dos motoristas, atualizada em tempo real.</p></div><span class="admin-live"><i></i> <span id="monCount">0</span> online</span></div>
+        <div class="admin-toolbar"><select id="monFilter"><option value="online">Motoristas online</option><option value="busy">Em corrida</option><option value="all">Todos os credenciados</option></select><button id="monFit" type="button" class="secondary">Centralizar mapa</button></div>
+        <div id="adminMap" class="live-map" style="height:420px"></div>
+        <p class="muted">🟢 livre com GPS ao vivo • 🔴 em corrida • 🟡 sem sinal recente • ⚪ offline</p>
+        <div id="monList" class="admin-list"></div>
+        <p class="admin-footnote" id="monNote"></p>
       </section>
 
       <section class="admin-view hidden" id="adminView-drivers">
@@ -228,7 +240,7 @@
     <div id="availableRides" class="driver-requests muted">As solicitações aparecerão aqui.</div>
     <div class="driver-section-heading"><div><span class="driver-eyebrow">EM ATENDIMENTO</span><h3>Minha viagem atual</h3><p>Acompanhe e atualize o andamento.</p></div></div>
     <div class="tabs"><button type="button" class="secondary" onclick="openRoleMap()">🗺️ Aba do mapa</button><button type="button" class="secondary" onclick="document.getElementById('driverRide').scrollIntoView({behavior:'smooth'})">🚗 Minha viagem</button></div>
-    <div class="card" id="driverMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando aceitar uma viagem, você verá sua posição e a localização compartilhada do passageiro.</p><div id="driverMap" class="live-map"></div><p id="driverLocationStatus" class="muted">Aguardando viagem ativa e autorização de localização.</p></div>
+    <div class="card" id="driverMapSection"><div class="section-head"><h3>🗺️ Mapa da corrida</h3><span class="pill">GPS em tempo real</span></div><p class="muted">Quando aceitar uma viagem, você verá sua posição e a localização compartilhada do passageiro.</p><div id="driverMap" class="live-map"></div><button type="button" class="secondary locBtn" style="width:100%">📍 Ativar / atualizar minha localização</button><p id="driverLocationStatus" class="muted">Aguardando viagem ativa e autorização de localização.</p></div>
     <div id="driverRide" class="driver-current muted">Nenhuma viagem em andamento.</div><div id="driverLiveTools" class="card hidden"><h3>💬 Chat com passageiro</h3><div id="driverChat" class="chat-box"></div><div class="chat-compose"><input id="driverChatInput" placeholder="Digite uma mensagem"><button id="driverSendChat">Enviar</button></div><div class="row"><button id="driverVoiceStart" class="secondary">🎙 Gravar voz</button><button id="driverVoiceStop" class="secondary" disabled>Parar e enviar</button></div></div>
     <div class="driver-help-note"><strong>🤝 Compromisso com as comunidades</strong><p>Atenda com respeito à cultura Guarani, sem discriminação ou menosprezo. Dirija com responsabilidade e preserve a privacidade dos passageiros.</p></div>
   </section>
@@ -264,6 +276,7 @@
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
         maxZoom:19,attribution:'© OpenStreetMap'
       }).addTo(liveMap);
+      if(profile.role==='passenger')liveMap.on('click',e=>{if(!activeRideId)setDest(e.latlng.lat,e.latlng.lng);});
     }
     setTimeout(()=>liveMap&&liveMap.invalidateSize(),250);
     return liveMap;
@@ -272,7 +285,7 @@
     const map=ensureLiveMap();if(!map)return;
     if(!liveMarkers[role])liveMarkers[role]=L.marker([lat,lng]).addTo(map).bindPopup(role==='driver'?'Motorista':'Passageiro');
     else liveMarkers[role].setLatLng([lat,lng]);
-    map.setView([lat,lng],15);
+    {const ms=Object.values(liveMarkers);if(ms.length>1)map.fitBounds(L.featureGroup(ms).getBounds(),{padding:[40,40],maxZoom:16});else map.setView([lat,lng],Math.max(map.getZoom(),15));}
   }
   function openRoleMap(){
     const section=$(profile.role==='driver'?'driverMapSection':'passengerMapSection');
@@ -281,32 +294,37 @@
     setTimeout(()=>liveMap&&liveMap.invalidateSize(),350);
   }
   async function sendGps(position){
-    if(!activeRideId)return;
-    const driver=profile.role==='driver',lat=position.coords.latitude,lng=position.coords.longitude;
-    const patch=driver?{driver_latitude:lat,driver_longitude:lng,location_updated_at:new Date().toISOString()}:{passenger_latitude:lat,passenger_longitude:lng,location_updated_at:new Date().toISOString()};
+    const lat=position.coords.latitude,lng=position.coords.longitude;
+    drawMap(lat,lng,profile.role);myPos={lat,lng};trackDriver(lat,lng);
+    const status=$(profile.role+'LocationStatus');
+    if(!activeRideId){if(status)status.textContent='Sua localização está atualizada no mapa deste aparelho. Só será compartilhada com outra pessoa durante uma corrida ativa.';return;}
+    if(Date.now()-lastGpsSent<5000)return;lastGpsSent=Date.now();
+    const patch=profile.role==='driver'?{driver_latitude:lat,driver_longitude:lng,location_updated_at:new Date().toISOString()}:{passenger_latitude:lat,passenger_longitude:lng,location_updated_at:new Date().toISOString()};
     const {error}=await db.from('rides').update(patch).eq('id',activeRideId);
-    if(error){console.warn('GPS não enviado:',error.message);return;}
-    drawMap(lat,lng,profile.role);
-    const status=$(profile.role+'LocationStatus');if(status)status.textContent='Sua localização está sendo compartilhada nesta corrida.';
+    if(error){console.warn('GPS não enviado:',error.message);if(status)status.textContent='GPS local ativo, mas não foi possível compartilhar na corrida.';return;}
+    if(status)status.textContent='Sua localização está sendo compartilhada nesta corrida.';
   }
   function startGps(){
-    if(!activeRideId||geoWatch!==null)return;
+    if(geoWatch!==null)return;
     const status=$(profile.role+'LocationStatus');
     if(!navigator.geolocation){if(status)status.textContent='GPS não disponível neste navegador.';return;}
-    if(status)status.textContent='Aguardando autorização de localização...';
-    geoWatch=navigator.geolocation.watchPosition(sendGps,err=>{if(status)status.textContent='Ative a permissão de localização do navegador para compartilhar o GPS.';console.warn(err.message);},{enableHighAccuracy:true,maximumAge:4000,timeout:15000});
+    if(status)status.textContent='Solicitando permissão para acessar sua localização...';
+    geoWatch=navigator.geolocation.watchPosition(sendGps,err=>{if(status)status.textContent=!window.isSecureContext?'GPS só funciona em endereço https://. Publique o arquivo e abra pelo link.':err.code===1?'Permita o acesso à localização nas configurações do navegador.':'Não foi possível obter o GPS. Verifique o sinal e tente novamente.';console.warn(err.message);},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
   }
   function stopGps(){if(geoWatch!==null){navigator.geolocation.clearWatch(geoWatch);geoWatch=null;}}
   async function showLiveRide(ride){
     if(!ride||!activeStatuses.includes(ride.status)){
-      activeRideId=null;stopGps();$('passengerLiveTools').classList.add('hidden');$('driverLiveTools').classList.add('hidden');
-      if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}liveMap=null;liveMarkers={};return;
+      const had=activeRideId;activeRideId=null;$('passengerLiveTools').classList.add('hidden');$('driverLiveTools').classList.add('hidden');
+      if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
+      if(had){const o=profile.role==='driver'?'passenger':'driver';if(liveMarkers[o]){liveMarkers[o].remove();delete liveMarkers[o];}clearRoute();}
+      return;
     }
-    activeRideId=ride.id;$('passengerLiveTools').classList.toggle('hidden',profile.role!=='passenger');$('driverLiveTools').classList.toggle('hidden',profile.role!=='driver');
+    const same=activeRideId===ride.id&&liveChannel;activeRideId=ride.id;$('passengerLiveTools').classList.toggle('hidden',profile.role!=='passenger');$('driverLiveTools').classList.toggle('hidden',profile.role!=='driver');
     ensureLiveMap();
     if(ride.driver_latitude&&ride.driver_longitude)drawMap(ride.driver_latitude,ride.driver_longitude,'driver');
     if(ride.passenger_latitude&&ride.passenger_longitude)drawMap(ride.passenger_latitude,ride.passenger_longitude,'passenger');
-    setTimeout(()=>liveMap?.invalidateSize(),150);startGps();await loadRideChat(ride.id);
+    setTimeout(()=>liveMap?.invalidateSize(),150);startGps();if(ride.origin_lat&&ride.dest_lat&&!pins.o){setPin('o',{lat:ride.origin_lat,lng:ride.origin_lng});setPin('d',{lat:ride.dest_lat,lng:ride.dest_lng});}
+    if(same)return;await loadRideChat(ride.id);
     if(liveChannel)db.removeChannel(liveChannel);
     liveChannel=db.channel('live-ride-'+ride.id)
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rides',filter:'id=eq.'+ride.id},payload=>{const r=payload.new;if(r.driver_latitude&&r.driver_longitude)drawMap(r.driver_latitude,r.driver_longitude,'driver');if(r.passenger_latitude&&r.passenger_longitude)drawMap(r.passenger_latitude,r.passenger_longitude,'passenger');})
@@ -323,6 +341,170 @@
   function setupVoice(which){const start=$(which+'VoiceStart'),stop=$(which+'VoiceStop');start.onclick=async()=>{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){msg('Gravação de voz não suportada neste navegador.',true);return;}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});voiceChunks=[];voiceRecorder=new MediaRecorder(stream);voiceRecorder.ondataavailable=e=>{if(e.data.size)voiceChunks.push(e.data)};voiceRecorder.onstop=async()=>{try{const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType||'audio/webm'});const path=activeRideId+'/'+currentUser.id+'-'+Date.now()+'.webm';const up=await db.storage.from('ride-voice').upload(path,blob,{contentType:blob.type});if(up.error)throw up.error;const ins=await db.from('ride_messages').insert({ride_id:activeRideId,sender_id:currentUser.id,audio_path:path});if(ins.error)throw ins.error;await loadRideChat(activeRideId);}catch(e){msg('Erro ao enviar áudio: '+e.message,true);}stream.getTracks().forEach(t=>t.stop());};voiceRecorder.start();start.disabled=true;stop.disabled=false;msg('Gravando mensagem de voz...');}catch(e){msg('Autorize o microfone para gravar áudio.',true);}};stop.onclick=()=>{if(voiceRecorder&&voiceRecorder.state!=='inactive'){voiceRecorder.stop();start.disabled=false;stop.disabled=true;msg('Enviando áudio...');}};}
   $('passengerSendChat').onclick=sendRideMessage;$('driverSendChat').onclick=sendRideMessage;setupVoice('passenger');setupVoice('driver');
   $('sendReport').onclick=async()=>{if(!activeRideId){msg('Não há corrida ativa para vincular a denúncia.',true);return;}const reason=$('reportReason').value;if(!reason){msg('Selecione o motivo da denúncia.',true);return;}const {error}=await db.from('ride_reports').insert({ride_id:activeRideId,reporter_id:currentUser.id,reason,description:$('reportDescription').value.trim()});if(error){msg('Não foi possível registrar a denúncia: '+error.message,true);return;}$('reportReason').value='';$('reportDescription').value='';msg('Denúncia registrada para análise da administração.');};
+
+  if(!window.isSecureContext){const n=document.createElement("div");n.className="notice";n.innerHTML="<b>Localização bloqueada:</b> o app foi aberto direto do arquivo do celular. O navegador só libera o GPS em endereço <b>https://</b>. Publique o arquivo (GitHub Pages ou Netlify) e abra pelo link.";$("message").before(n);}
+  // ===== Melhorias estilo Uber =====
+  const FARE={base:5,perKm:2.5,min:10}; // TARIFA PROVISÓRIA: ajuste com a administração
+  let originPt=null,destPt=null,tripQuote=null,routeLine=null,pins={},myPos=null,lastGpsSent=0,lastProf=0,profOff=false,nearMk=[],rtChannel=null,rtTimer=null;
+  const skipRate=new Set(),drvCache={};
+  const stepTxt={requested:"🔎 Procurando motorista...",accepted:"🚗 Motorista a caminho",arrived:"📍 Motorista chegou",in_progress:"🛣️ Viagem em andamento"};
+  $("estimate").textContent="—";
+  const fareFor=km=>Math.max(FARE.min,Math.round((FARE.base+FARE.perKm*km)*100)/100);
+  const km2=(a,b)=>{const t=x=>x*Math.PI/180,h=Math.sin(t(b.lat-a.lat)/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(t(b.lng-a.lng)/2)**2;return 12742*Math.asin(Math.sqrt(h));};
+  const place=m=>(m||"Guaíra-PR").replace("-PR",", Paraná");
+  async function geocode(q,muni){
+    try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&viewbox=-54.7,-23.8,-53.8,-24.4&q="+encodeURIComponent(q+", "+(muni==="Outro município"?"Paraná":place(muni))));const j=await r.json();return j[0]?{lat:+j[0].lat,lng:+j[0].lon}:null;}catch(e){return null;}
+  }
+  async function reverse(p){
+    try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lng}`);const j=await r.json();return (j.display_name||"").split(",").slice(0,3).join(",");}catch(e){return "";}
+  }
+  function setPin(k,p){const m=ensureLiveMap();if(!m||!p)return;if(pins[k])pins[k].setLatLng([p.lat,p.lng]);else pins[k]=L.circleMarker([p.lat,p.lng],{radius:9,color:"#fff",weight:3,fillColor:k==="o"?"#1d6847":"#b42318",fillOpacity:1}).addTo(m).bindTooltip(k==="o"?"Embarque":"Destino");}
+  function clearRoute(){if(routeLine){routeLine.remove();routeLine=null;}Object.values(pins).forEach(m=>m.remove());pins={};}
+  async function getQuote(){
+    const oTxt=$("origin").value.trim(),dTxt=$("destination").value.trim();
+    if(!oTxt||!dTxt){$("quoteInfo").textContent="Informe a saída e o destino.";return null;}
+    $("quoteInfo").textContent="Calculando rota...";
+    if(!originPt)originPt=await geocode(oTxt,profile.municipality);
+    if(!destPt)destPt=await geocode(dTxt,$("destinationMunicipality").value);
+    if(!originPt||!destPt){$("quoteInfo").textContent="Endereço não encontrado. Use 📍 e toque no mapa para marcar o destino.";return null;}
+    try{
+      const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${originPt.lng},${originPt.lat};${destPt.lng},${destPt.lat}?overview=full&geometries=geojson`);
+      const rt=(await r.json()).routes?.[0];if(!rt)throw 0;
+      tripQuote={km:rt.distance/1000,min:rt.duration/60,price:fareFor(rt.distance/1000)};
+      $("estimate").textContent=money(tripQuote.price);
+      $("quoteInfo").textContent=`${tripQuote.km.toFixed(1)} km • ~${Math.round(tripQuote.min)} min • R$ ${FARE.perKm.toFixed(2).replace(".",",")}/km`;
+      clearRoute();setPin("o",originPt);setPin("d",destPt);
+      const m=ensureLiveMap();if(m){routeLine=L.geoJSON(rt.geometry,{style:{color:"#1d6847",weight:5}}).addTo(m);m.fitBounds(routeLine.getBounds(),{padding:[30,30]});}
+      return tripQuote;
+    }catch(e){$("quoteInfo").textContent="Não foi possível calcular a rota agora.";return null;}
+  }
+  $("origin").addEventListener("input",()=>{originPt=null;tripQuote=null;});
+  $("destination").addEventListener("input",()=>{destPt=null;tripQuote=null;});
+  $("destinationMunicipality").addEventListener("change",()=>{destPt=null;tripQuote=null;});
+  $("quoteBtn").onclick=getQuote;
+  $("useGps").onclick=()=>{
+    if(!navigator.geolocation){msg("GPS não disponível.",true);return;}
+    navigator.geolocation.getCurrentPosition(async pos=>{
+      originPt={lat:pos.coords.latitude,lng:pos.coords.longitude};$("origin").value="Minha localização atual";
+      const a=await reverse(originPt);if(a)$("origin").value=a;
+      if($("destination").value.trim())getQuote();else setPin("o",originPt);
+    },e=>msg(window.isSecureContext?(e.code===1?"Permita o acesso à localização.":"Não consegui obter o GPS. Verifique o sinal e tente de novo."):"GPS só funciona em endereço https://. Publique o arquivo e abra pelo link.",true),{enableHighAccuracy:true,timeout:15000});
+  };
+  async function setDest(lat,lng){
+    destPt={lat,lng};$("destination").value="Ponto marcado no mapa";setPin("d",destPt);
+    if(!originPt&&myPos){originPt={...myPos};if(!$("origin").value.trim())$("origin").value="Minha localização atual";}
+    const a=await reverse(destPt);if(a)$("destination").value=a;getQuote();
+  }
+  function trackDriver(lat,lng,force){
+    if(profile.role!=="driver"||!isOnline||profOff||(!force&&Date.now()-lastProf<8000))return;lastProf=Date.now();
+    db.from("profiles").update({last_lat:lat,last_lng:lng,last_seen:new Date().toISOString()}).eq("id",currentUser.id).then(({error})=>{if(error){profOff=true;msg("Posição não enviada ao monitoramento: "+error.message,true);}});
+  }
+  async function showNearbyDrivers(){
+    if(!liveMap||profile.role!=="passenger"||activeRideId)return;
+    const {data,error}=await db.from("profiles").select("last_lat,last_lng").eq("role","driver").eq("is_online",true).eq("driver_approved",true).gte("last_seen",new Date(Date.now()-120000).toISOString());
+    if(error||!data)return;
+    nearMk.forEach(m=>m.remove());
+    nearMk=data.filter(d=>d.last_lat).map(d=>L.marker([d.last_lat,d.last_lng],{icon:L.divIcon({html:"🚗",className:"car-ico",iconSize:[24,24]})}).addTo(liveMap));
+    $("passengerLocationStatus").textContent=nearMk.length?nearMk.length+" motorista(s) online por perto.":"Nenhum motorista online agora.";
+  }
+  async function renderMyRide(r){
+    if(!r){$("myRide").textContent="Você ainda não tem corrida ativa.";return;}
+    let d=null;
+    if(r.driver_id){if(!drvCache[r.driver_id]){const {data}=await db.from("profiles").select("full_name,photo_url,phone").eq("id",r.driver_id).maybeSingle();drvCache[r.driver_id]=data||{};}d=drvCache[r.driver_id];}
+    $("myRide").innerHTML=`<div class="ride"><p><b>${stepTxt[r.status]||escapeHtml(r.status)}</b></p>${d&&d.full_name?`<div style="display:flex;gap:10px;align-items:center;margin:8px 0">${d.photo_url?`<img src="${escapeHtml(d.photo_url)}" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover">`:""}<div><b>${escapeHtml(d.full_name)}</b>${d.phone?`<br><a href="tel:${escapeHtml(d.phone)}">📞 Ligar</a>`:""}</div></div>`:""}<p><b>Saída:</b> ${escapeHtml(r.origin)}</p><p><b>Destino:</b> ${escapeHtml(r.destination)} ${r.destination_municipality?"• "+escapeHtml(r.destination_municipality):""}</p>${r.scheduled_at?`<p><b>Agendada:</b> ${fmtDate(r.scheduled_at)}</p>`:""}<p><b>Preço:</b> ${money(r.estimated_price)}${r.distance_km?` <span class="muted">• ${r.distance_km} km • ~${r.duration_min} min</span>`:""}</p>${r.status!=="in_progress"?`<button class="danger" data-cancel="${r.id}" style="width:100%;margin-top:6px">Cancelar corrida</button>`:""}</div>`;
+    document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>cancelMyRide(b.dataset.cancel));
+  }
+  async function cancelMyRide(id){
+    if(!confirm("Cancelar esta corrida?"))return;
+    const {data,error}=await db.from("rides").update({status:"cancelled"}).eq("id",id).eq("passenger_id",currentUser.id).in("status",["requested","accepted","arrived"]).select();
+    if(error||!data?.length){msg(error?error.message:"Não foi possível cancelar agora.",true);return;}
+    msg("Corrida cancelada.");await refreshPassenger();
+  }
+  async function giveUpRide(id){
+    if(!confirm("Desistir desta viagem? Ela volta para a fila de solicitações."))return;
+    const {data,error}=await db.from("rides").update({status:"requested",driver_id:null,driver_latitude:null,driver_longitude:null}).eq("id",id).eq("driver_id",currentUser.id).in("status",["accepted","arrived"]).select();
+    if(error||!data?.length){msg(error?error.message:"Não foi possível desistir agora.",true);return;}
+    msg("Você desistiu da viagem.");await refreshDriver();
+  }
+  function navLink(r){
+    const p=r.status==="in_progress"?{lat:r.dest_lat,lng:r.dest_lng}:(r.passenger_latitude?{lat:r.passenger_latitude,lng:r.passenger_longitude}:{lat:r.origin_lat,lng:r.origin_lng});
+    return p.lat?`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" style="display:block;text-align:center;padding:12px;border-radius:12px;background:#e6f1e9;color:#123d2b;font-weight:700;text-decoration:none;margin-top:8px">🧭 Abrir navegação</a>`:"";
+  }
+  async function checkRating(){
+    const box=$("rateBox");if(!box)return;
+    const {data,error}=await db.from("rides").select("id").eq("passenger_id",currentUser.id).eq("status","completed").is("rating",null).not("driver_id","is",null).order("created_at",{ascending:false}).limit(1);
+    const r=!error&&data&&data[0];
+    if(!r||skipRate.has(r.id)){box.innerHTML="";box.dataset.rid="";return;}
+    if(box.dataset.rid===r.id)return;box.dataset.rid=r.id;
+    box.innerHTML=`<div class="ride"><b>Como foi sua viagem?</b><div class="row" style="margin-top:8px">${[1,2,3,4,5].map(n=>`<button class="secondary" data-rate="${n}">${n}★</button>`).join("")}</div><button class="secondary" id="skipRate" style="width:100%;margin-top:8px">Agora não</button></div>`;
+    box.querySelectorAll("[data-rate]").forEach(b=>b.onclick=async()=>{const e=(await db.from("rides").update({rating:+b.dataset.rate}).eq("id",r.id)).error;if(e){msg("Não foi possível enviar a avaliação.",true);return;}msg("Obrigado pela avaliação!");box.innerHTML="";});
+    $("skipRate").onclick=()=>{skipRate.add(r.id);box.innerHTML="";};
+  }
+  function alertNewRide(){
+    try{navigator.vibrate&&navigator.vibrate([300,150,300]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();setTimeout(()=>{o.stop();a.close();},350);}catch(e){}
+    msg("🔔 Nova solicitação de viagem!");
+  }
+  function startRealtime(){
+    if(rtChannel)db.removeChannel(rtChannel);
+    rtChannel=db.channel("rides-feed-"+currentUser.id).on("postgres_changes",{event:"*",schema:"public",table:"rides"},p=>{
+      const r=p.new||{};
+      if(profile.role==="driver"){if(p.eventType==="INSERT"&&r.status==="requested"&&!r.scheduled_at&&isOnline)alertNewRide();}
+      else if(r.passenger_id!==currentUser.id)return;
+      clearTimeout(rtTimer);rtTimer=setTimeout(()=>profile.role==="driver"?refreshDriver():refreshPassenger(),400);
+    }).subscribe();
+  }
+  window.openRoleMap=()=>openRoleMap();
+
+  // ===== Monitoramento ao vivo (ADM) =====
+  let adminMap=null,monMarkers={},monChannel=null,monTimer=null,monRt=null,monData=[],monFitted=false,monTick=0;
+  const ago=t=>{if(!t)return"sem sinal";const s=Math.max(0,Math.round((Date.now()-new Date(t))/1000));return s<60?s+"s atrás":s<3600?Math.round(s/60)+" min atrás":Math.round(s/3600)+" h atrás";};
+  const isLive=x=>x.is_online&&x.last_lat&&x.last_seen&&Date.now()-new Date(x.last_seen)<90000;
+  async function loadMonitor(){
+    const [d,r]=await Promise.all([
+      db.from("profiles").select("id,full_name,phone,village,municipality,photo_url,is_online,driver_approved,last_lat,last_lng,last_seen").eq("role","driver").eq("driver_approved",true),
+      db.from("rides").select("driver_id,status,origin,destination").in("status",["accepted","arrived","in_progress"])
+    ]);
+    if(d.error){$("monNote").textContent="Rode o SQL de atualização (colunas last_lat, last_lng, last_seen): "+d.error.message;return;}
+    const busy={};(r.data||[]).forEach(x=>busy[x.driver_id]=x);
+    monData=(d.data||[]).map(x=>({...x,ride:busy[x.id]||null}));
+    renderMonitor();
+  }
+  function renderMonitor(){
+    if(!window.L||!$("adminMap"))return;
+    const f=$("monFilter").value;
+    const rows=monData.filter(x=>f==="all"||(f==="online"&&x.is_online)||(f==="busy"&&x.ride));
+    $("monCount").textContent=monData.filter(x=>x.is_online).length;
+    if(!adminMap){adminMap=L.map("adminMap").setView([-24.08,-54.26],12);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminMap);}
+    setTimeout(()=>adminMap.invalidateSize(),150);
+    const keep=new Set();
+    rows.filter(x=>x.last_lat).forEach(x=>{
+      keep.add(x.id);const ll=[x.last_lat,x.last_lng],col=!x.is_online?"#9aa5a0":x.ride?"#b42318":isLive(x)?"#1d6847":"#d7b56d";
+      if(monMarkers[x.id]){monMarkers[x.id].setLatLng(ll).setStyle({fillColor:col}).setTooltipContent(escapeHtml(x.full_name||"Motorista"));}
+      else monMarkers[x.id]=L.circleMarker(ll,{radius:11,color:"#fff",weight:3,fillColor:col,fillOpacity:1}).addTo(adminMap).bindTooltip(escapeHtml(x.full_name||"Motorista"),{permanent:true,direction:"top",offset:[0,-8]});
+    });
+    Object.keys(monMarkers).forEach(id=>{if(!keep.has(id)){monMarkers[id].remove();delete monMarkers[id];}});
+    if(!monFitted&&keep.size){adminMap.fitBounds(L.featureGroup(Object.values(monMarkers)).getBounds(),{padding:[40,40],maxZoom:16});monFitted=true;}
+    $("monList").innerHTML=rows.map(x=>{
+      const st=!x.is_online?'<span class="admin-badge">Offline</span>':x.ride?'<span class="admin-badge red">Em corrida</span>':'<span class="admin-badge">Livre</span>';
+      const sig=x.is_online?(isLive(x)?'<span class="admin-badge">GPS ao vivo</span>':'<span class="admin-badge warn">Sem sinal GPS</span>'):"";
+      const pos=x.last_lat?`${(+x.last_lat).toFixed(6)}, ${(+x.last_lng).toFixed(6)}`:"sem posição";
+      return `<article class="admin-record"><div class="admin-record-main">${x.photo_url?`<img class="admin-avatar" src="${escapeHtml(x.photo_url)}" alt="">`:'<div class="admin-avatar">🏹</div>'}<div><b>${escapeHtml(x.full_name||"Sem nome")}</b><p>${escapeHtml(x.village||"")} • ${escapeHtml(x.phone||"sem telefone")}</p><p>${st} ${sig}</p>${x.ride?`<p>${escapeHtml(x.ride.origin)} → ${escapeHtml(x.ride.destination)}</p>`:""}<p>📍 ${pos} • ${ago(x.last_seen)}</p></div></div><div class="admin-record-actions">${x.last_lat?`<button type="button" class="secondary" data-mon-focus="${x.id}">Ver no mapa</button> <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${x.last_lat},${x.last_lng}" style="display:block;text-align:center;margin-top:6px;font-size:12px">Abrir no Google Maps</a>`:""}</div></article>`;
+    }).join("")||'<div class="admin-empty">Nenhum motorista neste filtro.</div>';
+    $("monList").querySelectorAll("[data-mon-focus]").forEach(b=>b.onclick=()=>{const m=monMarkers[b.dataset.monFocus];if(m){$("adminMap").scrollIntoView({behavior:"smooth",block:"center"});adminMap.setView(m.getLatLng(),17);m.openTooltip();}});
+  }
+  function startMonitor(){
+    loadMonitor();
+    if(!monChannel)monChannel=db.channel("admin-monitor")
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles"},p=>{const n=p.new;if(n.role!=="driver")return;const i=monData.findIndex(x=>x.id===n.id);if(i<0){if(n.driver_approved)loadMonitor();return;}monData[i]={...monData[i],...n};renderMonitor();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"rides"},()=>{clearTimeout(monRt);monRt=setTimeout(loadMonitor,500);}).subscribe();
+    if(!monTimer)monTimer=setInterval(()=>{if(++monTick%3===0)loadMonitor();else renderMonitor();},5000);
+  }
+  function stopMonitor(){if(monChannel){db.removeChannel(monChannel);monChannel=null;}if(monTimer){clearInterval(monTimer);monTimer=null;}}
+  $("monFilter").onchange=renderMonitor;
+  $("monFit").onclick=()=>{if(adminMap&&Object.keys(monMarkers).length)adminMap.fitBounds(L.featureGroup(Object.values(monMarkers)).getBounds(),{padding:[40,40],maxZoom:16});};
+  // envio de posição do motorista (inclui durante corridas) + batimento a cada 20s
+  setInterval(()=>{if(profile&&profile.role==="driver"&&isOnline&&myPos)trackDriver(myPos.lat,myPos.lng,true);},20000);
+  document.querySelectorAll(".locBtn").forEach(b=>b.onclick=()=>{stopGps();startGps();});
 
   function setMode(next) {
     mode=next;
@@ -459,7 +641,7 @@
     $("passengerPanel").classList.toggle("hidden",profile.role!=="passenger");
     $("driverPanel").classList.toggle("hidden",profile.role!=="driver");
     // Inicializa o mapa-base mesmo antes de existir uma corrida ativa.
-    setTimeout(()=>ensureLiveMap(),300);
+    setTimeout(()=>{ensureLiveMap();startGps();},50);
     if(profile.role==="driver") {
       $("driverGreeting").textContent=(profile.full_name||"motorista").split(" ")[0];
       $("driverProfileName").textContent=profile.full_name||"Motorista";
@@ -481,7 +663,7 @@
       await refreshDriver();
     } else await refreshPassenger();
     if(refreshTimer) clearInterval(refreshTimer);
-    refreshTimer=setInterval(()=>profile?.role==="driver"?refreshDriver():refreshPassenger(),10000);
+    refreshTimer=setInterval(()=>profile?.role==="driver"?refreshDriver():refreshPassenger(),20000);startRealtime();
     msg("Bem-vindo(a), "+(profile.full_name||"usuário")+"!");
   }
 
@@ -490,6 +672,7 @@
   function adminTab(name){
     document.querySelectorAll("[data-admin-tab]").forEach(b=>b.classList.toggle("active",b.dataset.adminTab===name));
     document.querySelectorAll(".admin-view").forEach(v=>v.classList.toggle("hidden",v.id!=="adminView-"+name));
+    if(name==="monitor")startMonitor();else stopMonitor();
   }
   document.querySelectorAll("[data-admin-tab]").forEach(b=>b.onclick=()=>adminTab(b.dataset.adminTab));
   document.querySelectorAll("[data-admin-go]").forEach(b=>b.onclick=()=>adminTab(b.dataset.adminGo));
@@ -620,10 +803,14 @@
       scheduledAt=new Date(raw).toISOString();
       if(new Date(scheduledAt)<=new Date()){msg("Escolha um horário futuro.",true);return;}
     }
-    const {error}=await db.from("rides").insert({
-      passenger_id:currentUser.id,origin,destination,destination_municipality:$("destinationMunicipality").value,
-      scheduled_at:scheduledAt,estimated_price:ESTIMATED_FARE_BRL,status:"requested"
-    });
+    $("requestRide").disabled=true;
+    const q=await getQuote();
+    if(!q){$("requestRide").disabled=false;msg("Não consegui calcular a rota. Confira os endereços ou toque no mapa para marcar o destino.",true);return;}
+    const row={passenger_id:currentUser.id,origin,destination,destination_municipality:$("destinationMunicipality").value,scheduled_at:scheduledAt,estimated_price:q.price,status:"requested"};
+    const ext={distance_km:+q.km.toFixed(2),duration_min:Math.round(q.min),origin_lat:originPt.lat,origin_lng:originPt.lng,dest_lat:destPt.lat,dest_lng:destPt.lng};
+    let {error}=await db.from("rides").insert({...row,...ext});
+    if(error&&/column|schema/i.test(error.message))({error}=await db.from("rides").insert(row));
+    $("requestRide").disabled=false;
     if(error){msg("Erro ao solicitar corrida: "+error.message,true);return;}
     msg(scheduledAt?"Viagem agendada. A solicitação ficará registrada para o horário escolhido.":"Solicitação enviada aos motoristas disponíveis.");
     await refreshPassenger();
@@ -636,7 +823,7 @@
     if(error){$("myRide").textContent=error.message;return;}
     const r=data?.[0];
     await showLiveRide(r);
-    $("myRide").innerHTML=r?`<div class="ride"><p><b>Status:</b> ${escapeHtml(r.status)}</p><p><b>Saída:</b> ${escapeHtml(r.origin)}</p><p><b>Destino:</b> ${escapeHtml(r.destination)} ${r.destination_municipality?"• "+escapeHtml(r.destination_municipality):""}</p>${r.scheduled_at?`<p><b>Agendada:</b> ${new Date(r.scheduled_at).toLocaleString("pt-BR")}</p>`:""}<p><b>Preço estimado:</b> ${Number(r.estimated_price).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</p></div>`:"Você ainda não tem corrida ativa.";
+    await renderMyRide(r);await checkRating();await showNearbyDrivers();
     await loadPassengerEvents();
   }
 
@@ -667,7 +854,7 @@
     const next=!isOnline;
     const {error}=await db.from("profiles").update({is_online:next}).eq("id",currentUser.id);
     if(error){msg(error.message,true);return;}
-    isOnline=next;profile.is_online=next;
+    isOnline=next;profile.is_online=next;if(next&&myPos){profOff=false;trackDriver(myPos.lat,myPos.lng,true);}
     $("availabilityBtn").classList.toggle("is-online",next);
     $("driverOnlineButtonText").textContent=next?"Ficar offline":"Ficar online";
     $("driverOnlineIcon").textContent=next?"●":"○";
@@ -683,7 +870,7 @@
     const {data:rides,error}=await db.from("rides").select("*").eq("status","requested").or(`scheduled_at.is.null,scheduled_at.lte.${new Date().toISOString()}`).order("created_at",{ascending:true});
     $("driverRequestsCount").textContent=error?"—":String(rides?.length||0);
     $("driverRequestPill").textContent=error?"!":String(rides?.length||0);
-    $("availableRides").innerHTML=error?`<div class="empty">${escapeHtml(error.message)}</div>`:(rides?.length?rides.map(r=>`<article class="driver-ride-card"><div class="driver-section-heading" style="margin:0"><span class="pill">${r.scheduled_at?"VIAGEM AGENDADA":"NOVA SOLICITAÇÃO"}</span><span class="muted">${r.created_at?fmtDate(r.created_at):"Agora"}</span></div><div class="driver-ride-route"><div class="driver-route-dots"><i></i><div class="driver-route-line"></div><i></i></div><div class="driver-route-text"><small>Local de saída</small><b>${escapeHtml(r.origin)}</b><small>Destino</small><b>${escapeHtml(r.destination)}</b></div></div><div class="driver-ride-meta"><span>📍 ${escapeHtml(r.destination_municipality||"Destino informado")}</span>${r.scheduled_at?`<span>🗓 ${fmtDate(r.scheduled_at)}</span>`:"<span>⚡ Imediata</span>"}</div><div class="driver-ride-footer"><div><small class="muted">VALOR ESTIMADO</small><div class="driver-ride-price">${Number(r.estimated_price||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</div></div><button data-accept="${r.id}" ${!isOnline||!profile.driver_approved?"disabled":""}>Aceitar viagem</button></div>${!isOnline?'<p class="muted">Fique online para aceitar esta solicitação.</p>':""}</article>`).join(""):'<div class="empty">Nenhuma solicitação disponível neste momento. Quando surgir uma nova viagem, ela aparecerá aqui.</div>');
+    $("availableRides").innerHTML=error?`<div class="empty">${escapeHtml(error.message)}</div>`:(rides?.length?rides.map(r=>`<article class="driver-ride-card"><div class="driver-section-heading" style="margin:0"><span class="pill">${r.scheduled_at?"VIAGEM AGENDADA":"NOVA SOLICITAÇÃO"}</span><span class="muted">${r.created_at?fmtDate(r.created_at):"Agora"}</span></div><div class="driver-ride-route"><div class="driver-route-dots"><i></i><div class="driver-route-line"></div><i></i></div><div class="driver-route-text"><small>Local de saída</small><b>${escapeHtml(r.origin)}</b><small>Destino</small><b>${escapeHtml(r.destination)}</b></div></div><div class="driver-ride-meta"><span>📍 ${escapeHtml(r.destination_municipality||"Destino informado")}</span>${r.distance_km?`<span>🛣 ${r.distance_km} km</span>`:""}${r.origin_lat&&myPos?`<span>🚗 ${km2(myPos,{lat:r.origin_lat,lng:r.origin_lng}).toFixed(1)} km até o embarque</span>`:""}${r.scheduled_at?`<span>🗓 ${fmtDate(r.scheduled_at)}</span>`:"<span>⚡ Imediata</span>"}</div><div class="driver-ride-footer"><div><small class="muted">VALOR ESTIMADO</small><div class="driver-ride-price">${Number(r.estimated_price||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</div></div><button data-accept="${r.id}" ${!isOnline||!profile.driver_approved?"disabled":""}>Aceitar viagem</button></div>${!isOnline?'<p class="muted">Fique online para aceitar esta solicitação.</p>':""}</article>`).join(""):'<div class="empty">Nenhuma solicitação disponível neste momento. Quando surgir uma nova viagem, ela aparecerá aqui.</div>');
     const {data:completed}=await db.from("rides").select("estimated_price").eq("driver_id",currentUser.id).eq("status","completed").limit(500);
     const completedRows=completed||[];
     $("driverTripsCount").textContent=String(completedRows.length);
@@ -694,13 +881,16 @@
     const r=mine?.[0];
     await showLiveRide(r);
     const stepLabel={accepted:"A caminho do embarque",arrived:"No local de embarque",in_progress:"Viagem em andamento"};
-    $("driverRide").innerHTML=r?`<article class="driver-current-card"><span class="ride-step">${stepLabel[r.status]||escapeHtml(r.status)}</span><div class="driver-ride-route"><div class="driver-route-dots"><i></i><div class="driver-route-line"></div><i></i></div><div class="driver-route-text"><small>Saída</small><b>${escapeHtml(r.origin)}</b><small>Destino</small><b>${escapeHtml(r.destination)}</b></div></div><div class="driver-ride-footer"><div><small class="muted">VALOR ESTIMADO</small><div class="driver-ride-price">${Number(r.estimated_price||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</div></div><button data-status="${r.id}" data-next="${r.status==="accepted"?"arrived":r.status==="arrived"?"in_progress":"completed"}">${r.status==="accepted"?"Confirmar chegada":r.status==="arrived"?"Iniciar viagem":"Finalizar viagem"}</button></div><p class="muted">Atualize a etapa somente quando a ação correspondente acontecer.</p></article>`:'<div class="empty">Você ainda não tem uma viagem em andamento.</div>';
+    $("driverRide").innerHTML=r?`<article class="driver-current-card"><span class="ride-step">${stepLabel[r.status]||escapeHtml(r.status)}</span><div class="driver-ride-route"><div class="driver-route-dots"><i></i><div class="driver-route-line"></div><i></i></div><div class="driver-route-text"><small>Saída</small><b>${escapeHtml(r.origin)}</b><small>Destino</small><b>${escapeHtml(r.destination)}</b></div></div><div class="driver-ride-footer"><div><small class="muted">VALOR ESTIMADO</small><div class="driver-ride-price">${Number(r.estimated_price||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</div></div><button data-status="${r.id}" data-next="${r.status==="accepted"?"arrived":r.status==="arrived"?"in_progress":"completed"}">${r.status==="accepted"?"Confirmar chegada":r.status==="arrived"?"Iniciar viagem":"Finalizar viagem"}</button></div>${navLink(r)}${r.status!=="in_progress"?`<button class="danger" data-giveup="${r.id}" style="width:100%;margin-top:8px">Desistir desta viagem</button>`:""}<p class="muted">Atualize a etapa somente quando a ação correspondente acontecer.</p></article>`:'<div class="empty">Você ainda não tem uma viagem em andamento.</div>';
     document.querySelectorAll("[data-status]").forEach(btn=>btn.onclick=()=>updateRideStatus(btn.dataset.status,btn.dataset.next));
+    document.querySelectorAll("[data-giveup]").forEach(btn=>btn.onclick=()=>giveUpRide(btn.dataset.giveup));
   }
 
   async function acceptRide(id){
-    const {error}=await db.from("rides").update({driver_id:currentUser.id,status:"accepted"}).eq("id",id).eq("status","requested");
+    if(activeRideId){msg("Finalize a viagem atual antes de aceitar outra.",true);return;}
+    const {data,error}=await db.from("rides").update({driver_id:currentUser.id,status:"accepted"}).eq("id",id).eq("status","requested").select();
     if(error){msg("Não foi possível aceitar: "+error.message,true);return;}
+    if(!data?.length){msg("Essa corrida já foi aceita por outro motorista.",true);await refreshDriver();return;}
     msg("Corrida aceita.");await refreshDriver();
   }
   async function updateRideStatus(id,status){
@@ -711,6 +901,7 @@
   function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   $("logoutBtn").onclick=async()=>{await db.auth.signOut();if(refreshTimer)clearInterval(refreshTimer);stopGps();if(liveChannel)db.removeChannel(liveChannel);location.reload();};
   setMode("login");
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(()=>{},()=>{},{timeout:10000});
   db.auth.getSession().then(({data})=>{if(data.session)loadApp();});
 })();
 </script>
