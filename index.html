@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#153d2a">
-  <title>Rápidocar | Mobilidade nas aldeias</title>
+  <title>Aldeiaygua Guerojaha | Mobilidade Indígena</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root{--green:#153d2a;--green2:#1d7047;--bg:#f3f6f3;--card:#fff;--text:#18231c;--muted:#68756c;--line:#dce5dd;--red:#b42318}
@@ -22,10 +22,11 @@
     .status{padding:10px 12px;border-radius:10px;background:#edf5ef;color:var(--green);font-weight:650;font-size:14px}
     .ride{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.ride p{margin:6px 0}.notice{padding:12px;border-radius:10px;background:#fff8df;color:#654d00;font-size:13px}
     #message{margin:12px 0;font-size:14px}.ok{color:var(--green)}.err{color:var(--red)}footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+  @media print{body *{visibility:hidden!important}#printBadge,#printBadge *{visibility:visible!important}#printBadge{position:absolute;left:0;top:0;width:85mm!important;max-width:none!important}#driverBadge button{display:none!important}}
   </style>
 </head>
 <body>
-<header><div class="wrap"><div><h1>🚗 RÁPIDOCAR</h1><p>Mobilidade dentro das aldeias</p></div><button id="logoutBtn" class="secondary hidden">Sair</button></div></header>
+<header><div class="wrap"><div><h1>🏹 Aldeiaygua Guerojaha</h1><p>Mobilidade e conexão nas aldeias Ava Guarani</p></div><button id="logoutBtn" class="secondary hidden">Sair</button></div></header>
 <main>
   <div id="configWarning" class="notice">Antes de usar: preencha SUPABASE_URL e SUPABASE_ANON_KEY no código deste arquivo. Não coloque a chave service_role no HTML.</div>
   <div id="message" role="status"></div>
@@ -41,8 +42,11 @@
       <div id="nameWrap" class="hidden"><label for="fullName">Nome completo</label><input id="fullName" autocomplete="name" placeholder="Seu nome"></div>
       <label for="email">E-mail</label><input id="email" type="email" autocomplete="email" placeholder="seuemail@gmail.com" required>
       <div id="phoneWrap" class="hidden"><label for="phone">Telefone</label><input id="phone" type="tel" autocomplete="tel" placeholder="(44) 99999-9999"></div>
-      <div id="villageWrap" class="hidden"><label for="village">Aldeia</label><input id="village" placeholder="Nome da aldeia"></div>
+      <div id="municipalityWrap" class="hidden"><label for="municipality">Município</label><select id="municipality"><option value="Guaíra-PR">Guaíra-PR</option><option value="Terra Roxa-PR">Terra Roxa-PR</option></select></div>
+      <div id="villageWrap" class="hidden"><label for="village">Aldeia onde mora</label><input id="village" placeholder="Digite o nome da sua aldeia"></div>
+      <div id="driverPhotoWrap" class="hidden"><label for="driverPhoto">Foto do motorista</label><input id="driverPhoto" type="file" accept="image/*" capture="user"><p class="muted">Envie uma foto nítida do rosto. A foto será usada no cadastro e no crachá após aprovação.</p></div>
       <div id="roleWrap" class="hidden"><label for="role">Quero me cadastrar como</label><select id="role"><option value="passenger">Passageiro</option><option value="driver">Motorista</option></select></div>
+      <div id="signupTermsWrap" class="hidden notice" style="margin-top:12px"><b>Compromisso obrigatório do motorista</b><p>Respeitar a cultura Guarani, os costumes, a língua, as crenças, as tradições e a organização de cada comunidade. Oferecer transporte sem preconceito, constrangimento ou menosprezo.</p><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="signupTermsCheck" type="checkbox" style="width:auto;margin-top:3px"> Li e aceito o Termo de Compromisso e Respeito à Cultura Guarani.</label><p class="muted">O aceite será registrado no cadastro. A aprovação como motorista continua dependendo da administração.</p></div>
       <label for="password">Senha própria</label><input id="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Mínimo de 6 caracteres">
       <div id="forgotWrap"><button id="forgotBtn" class="secondary" type="button" style="width:100%;margin-top:9px">Esqueceu a senha?</button></div>
       <button id="authSubmit" type="submit" style="width:100%;margin-top:16px">Entrar</button>
@@ -51,6 +55,22 @@
     <div id="adminRegister" class="hidden">
       <div class="notice">O cadastro de administrador fica pendente até ser autorizado no banco de dados. Não é possível liberar privilégios de ADM apenas pelo formulário público.</div>
       <button id="adminRegisterBtn" type="button" style="width:100%;margin-top:12px">Cadastrar solicitação de ADM</button>
+    </div>
+  </section>
+
+  <section id="driverTermsPanel" class="hidden">
+    <div class="card">
+      <h2>Termo de Compromisso e Respeito à Cultura Guarani</h2>
+      <p>Para atuar como motorista no Aldeiaygua Guerojaha, é obrigatório ler e aceitar este compromisso individual.</p>
+      <h3>1. Respeito aos povos indígenas</h3><p>Respeitar a identidade, a organização social, os costumes, as línguas, as crenças e as tradições do povo Guarani e de cada comunidade.</p>
+      <h3>2. Atendimento sem discriminação</h3><ul><li>Oferecer atendimento digno e igualitário a todos.</li><li>Não questionar, constranger, humilhar ou menosprezar passageiros por serem indígenas, por sua aparência, língua, vestimenta, religião ou origem.</li><li>Não fazer piadas ofensivas, comentários preconceituosos ou discriminação.</li><li>Não julgar o motivo da viagem, desde que seja lícito e respeite as condições de segurança.</li><li>Tratar crianças, jovens, mulheres, idosos e pessoas com deficiência com atenção e respeito.</li></ul>
+      <h3>3. Respeito às comunidades</h3><p>Respeitar as lideranças, as orientações legítimas, os espaços comunitários, culturais e religiosos. Não entrar em locais restritos nem fotografar ou gravar pessoas sem autorização.</p>
+      <h3>4. Segurança e privacidade</h3><p>Manter o veículo em condições adequadas, conduzir com responsabilidade e não divulgar dados, imagens ou conversas dos passageiros sem autorização.</p>
+      <h3>5. Consequências do descumprimento</h3><p>Relatos de desrespeito poderão ser apurados pela administração. Conforme a gravidade, poderão resultar em orientação, advertência, suspensão ou cancelamento do cadastro, sem prejuízo das responsabilidades previstas em lei.</p>
+      <h3>6. Referências legais</h3><p>Constituição Federal de 1988, especialmente artigos 215 e 231; Convenção nº 169 da OIT, promulgada no Brasil; e legislação brasileira aplicável contra discriminação e preconceito.</p>
+      <div class="notice"><b>Compromisso:</b> transportar com respeito, atender sem preconceito e valorizar a cultura do povo Guarani.</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input id="driverTermsCheck" type="checkbox" style="width:auto;margin-top:3px"> Declaro que li, compreendi e aceito integralmente este Termo de Compromisso.</label>
+      <button id="acceptDriverTermsBtn" type="button" style="width:100%;margin-top:12px" disabled>Confirmar aceitação</button><p class="muted">O aceite será registrado com data e versão do termo. Você só poderá continuar no sistema após aceitar.</p>
     </div>
   </section>
 
@@ -69,13 +89,14 @@
   <section id="driverPanel" class="hidden">
     <div class="card">
       <h2>Área do motorista</h2><div id="driverApproval" class="status">Verificando aprovação...</div>
+      <div id="driverBadge" class="hidden" style="margin-top:14px"></div>
       <button id="availabilityBtn" class="secondary" style="width:100%;margin-top:12px" disabled>Ficar online</button>
       <p class="muted">Motoristas precisam ser aprovados pela administração antes de receber solicitações.</p>
     </div>
     <div class="card"><h3>Solicitações disponíveis</h3><div id="availableRides" class="muted">Entre para consultar as solicitações.</div></div>
     <div class="card"><h3>Minha corrida atual</h3><div id="driverRide" class="muted">Nenhuma corrida aceita.</div></div>
   </section>
-  <footer>Rápidocar • Protótipo inicial. O acesso ADM exige autorização segura no banco.</footer>
+  <footer>Aldeiaygua Guerojaha • Mobilidade Indígena Ava Guarani</footer>
 </main>
 <script>
 (() => {
@@ -102,9 +123,14 @@
     mode=next;
     const signup = mode==="signup";
     const admin = mode==="admin";
+    const isDriverSignup = signup && $("role").value === "driver";
+    $("signupTermsWrap").classList.toggle("hidden",!isDriverSignup);
+    $("signupTermsCheck").required=isDriverSignup;
     $("nameWrap").classList.toggle("hidden",!signup);
     $("phoneWrap").classList.toggle("hidden",!signup);
     $("villageWrap").classList.toggle("hidden",!signup);
+    $("municipalityWrap").classList.toggle("hidden",!signup);
+    $("driverPhotoWrap").classList.toggle("hidden",!isDriverSignup);
     $("roleWrap").classList.toggle("hidden",!signup);
     $("adminRegister").classList.toggle("hidden",!admin);
     $("authSubmit").classList.toggle("hidden",admin);
@@ -121,6 +147,7 @@
   }
   $("loginTab").onclick=()=>setMode("login");
   $("signupTab").onclick=()=>setMode("signup");
+  $("role").onchange=()=>{ if(mode==="signup") setMode("signup"); };
   $("adminTab").onclick=()=>setMode("admin");
 
   $("authForm").addEventListener("submit", async e => {
@@ -128,11 +155,25 @@
     const email=$("email").value.trim().toLowerCase(), password=$("password").value;
     try {
       if(mode==="signup") {
+        const signupRole=$("role").value;
+        if(signupRole==="driver" && !$("signupTermsCheck").checked) { msg("Para se cadastrar como motorista, é necessário aceitar o Termo de Compromisso e Respeito à Cultura Guarani.",true);return; }
+        const termsAccepted=signupRole==="driver";
         const {data,error}=await db.auth.signUp({email,password,options:{data:{
           full_name:$("fullName").value.trim(),phone:$("phone").value.trim(),
-          village:$("village").value.trim(),role:$("role").value
+          village:$("village").value.trim(),municipality:$("municipality").value,role:signupRole,
+          driver_terms_accepted:termsAccepted,driver_terms_accepted_at:termsAccepted?new Date().toISOString():null,
+          driver_terms_version:termsAccepted?"2026-12-15-v1":null
         }}});
         if(error) throw error;
+        if(data.user && $("role").value === "driver" && $("driverPhoto").files[0]) {
+          const f=$("driverPhoto").files[0];
+          const ext=(f.name.split(".").pop()||"jpg").toLowerCase();
+          const path=data.user.id+"/profile."+ext;
+          const up=await db.storage.from("driver-photos").upload(path,f,{upsert:true,contentType:f.type||"image/jpeg"});
+          if(up.error) throw new Error("Conta criada, mas não foi possível enviar a foto: "+up.error.message+". Verifique o bucket driver-photos.");
+          const pub=db.storage.from("driver-photos").getPublicUrl(path).data.publicUrl;
+          await db.from("profiles").update({photo_url:pub,municipality:$("municipality").value,village:$("village").value.trim()}).eq("id",data.user.id);
+        }
         if(data.session) await loadApp();
         else msg("Cadastro criado. Confira seu e-mail para confirmar a conta e depois entre.");
       } else {
@@ -174,12 +215,31 @@
       }
       const {data:created,error:createErr}=await db.from("profiles").insert({
         id:user.id,full_name:meta.full_name||"Usuário",phone:meta.phone||"",
-        village:meta.village||"",role:meta.role==="driver"?"driver":"passenger",
-        driver_approved:false,is_online:false
+        village:meta.village||"",municipality:meta.municipality||"Guaíra-PR",role:meta.role==="driver"?"driver":"passenger",
+        driver_approved:false,is_online:false,
+        driver_terms_accepted:meta.driver_terms_accepted===true,
+        driver_terms_accepted_at:meta.driver_terms_accepted_at||null,
+        driver_terms_version:meta.driver_terms_version||null
       }).select().single();
       if(createErr){msg("Não foi possível criar perfil: "+createErr.message,true);return;}
       profile=created;
     } else profile=data;
+    if(profile.role==="driver" && profile.driver_terms_accepted!==true) {
+      $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
+      $("passengerPanel").classList.add("hidden");$("driverPanel").classList.add("hidden");
+      $("driverTermsPanel").classList.remove("hidden");
+      $("driverTermsCheck").onchange=()=>{$("acceptDriverTermsBtn").disabled=!$("driverTermsCheck").checked;};
+      $("acceptDriverTermsBtn").onclick=async()=>{
+        if(!$("driverTermsCheck").checked){msg("Marque a caixa para confirmar a aceitação.",true);return;}
+        $("acceptDriverTermsBtn").disabled=true;
+        const acceptedAt=new Date().toISOString();
+        const {data:updated,error:updateError}=await db.from("profiles").update({driver_terms_accepted:true,driver_terms_accepted_at:acceptedAt,driver_terms_version:"2026-12-15-v1"}).eq("id",user.id).select().single();
+        if(updateError){$("acceptDriverTermsBtn").disabled=false;msg("Não foi possível registrar o aceite: "+updateError.message,true);return;}
+        $("driverTermsPanel").classList.add("hidden");profile=updated;await loadApp();
+      };
+      msg("Leia e aceite o termo para continuar.");return;
+    }
+    $("driverTermsPanel").classList.add("hidden");
     if(profile.role==="admin") {
       $("authCard").classList.add("hidden");$("logoutBtn").classList.remove("hidden");
       $("passengerPanel").classList.add("hidden");$("driverPanel").classList.add("hidden");
@@ -190,7 +250,8 @@
     $("passengerPanel").classList.toggle("hidden",profile.role!=="passenger");
     $("driverPanel").classList.toggle("hidden",profile.role!=="driver");
     if(profile.role==="driver") {
-      $("driverApproval").textContent=profile.driver_approved?"Motorista aprovado":"Cadastro aguardando aprovação da administração";
+      $("driverApproval").textContent=profile.driver_approved?"Motorista credenciado e aprovado":"Cadastro aguardando aprovação da administração";
+      if(profile.driver_approved) renderBadge();
       $("availabilityBtn").disabled=!profile.driver_approved;
       $("availabilityBtn").textContent=profile.is_online?"Ficar offline":"Ficar online";
       isOnline=!!profile.is_online;
@@ -199,6 +260,12 @@
     if(refreshTimer) clearInterval(refreshTimer);
     refreshTimer=setInterval(()=>profile?.role==="driver"?refreshDriver():refreshPassenger(),10000);
     msg("Bem-vindo(a), "+(profile.full_name||"usuário")+"!");
+  }
+
+  function renderBadge(){
+    const photo=profile.photo_url||"";
+    $("driverBadge").classList.remove("hidden");
+    $("driverBadge").innerHTML=`<div id="printBadge" style="max-width:360px;margin:auto;border:2px solid #153d2a;border-radius:16px;padding:16px;text-align:center;background:#fff;color:#153d2a"><div style="font-weight:800;font-size:17px">🏹 ALDEIAYGUA GUEROJAHA</div><div style="font-size:11px;letter-spacing:1px;margin:3px 0 12px">CREDENCIAL DE MOTORISTA</div>${photo?`<img src="${escapeHtml(photo)}" alt="Foto do motorista" style="width:112px;height:112px;object-fit:cover;border-radius:12px;border:2px solid #153d2a">`:''}<div style="font-size:18px;font-weight:800;margin-top:10px">${escapeHtml(profile.full_name||'Motorista')}</div><div style="font-size:13px;margin-top:4px">${escapeHtml(profile.village||'Aldeia não informada')} • ${escapeHtml(profile.municipality||'')}</div><div style="margin:14px 0;padding:10px;background:#e8f0ea;border-radius:8px;font-weight:900;font-size:14px">MOTORISTA CREDENCIADO<br>PARA ATENDER AS ALDEIAS AVA GUARANI</div><div style="font-size:10px">Credencial vinculada ao cadastro e sujeita à validação da administração.</div></div><button type="button" onclick="window.print()" style="width:100%;margin-top:10px">Imprimir / Salvar crachá</button>`;
   }
 
   $("requestRide").onclick=async()=>{
@@ -254,6 +321,7 @@
   }
   function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   $("logoutBtn").onclick=async()=>{await db.auth.signOut();if(refreshTimer)clearInterval(refreshTimer);location.reload();};
+  setMode("login");
   db.auth.getSession().then(({data})=>{if(data.session)loadApp();});
 })();
 </script>
