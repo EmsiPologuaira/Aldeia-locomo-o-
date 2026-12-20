@@ -299,6 +299,22 @@
   <div id="configWarning" class="notice">Antes de usar: preencha SUPABASE_URL e SUPABASE_ANON_KEY no código deste arquivo. Não coloque a chave service_role no HTML.</div>
   <div id="message" role="status"></div>
 
+  <section id="passwordRecoveryCard" class="card hidden" style="max-width:520px;margin:24px auto">
+    <div class="tabs" aria-label="Recuperação de acesso">
+      <button id="passwordRecoveryTab" type="button" aria-current="page">🔐 Criar nova senha</button>
+    </div>
+    <div class="hero-kicker">Segurança da conta</div>
+    <h2>Cadastre uma nova senha</h2>
+    <p class="muted">Digite e confirme sua nova senha para recuperar o acesso.</p>
+    <form id="passwordRecoveryForm">
+      <label for="newPassword">Nova senha</label>
+      <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="Mínimo de 6 caracteres">
+      <label for="confirmNewPassword">Confirmar nova senha</label>
+      <input id="confirmNewPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="Digite a senha novamente">
+      <button id="saveNewPasswordBtn" type="submit" style="width:100%;margin-top:14px">Salvar nova senha</button>
+    </form>
+  </section>
+
   <section id="authCard" class="card">
     <div class="hero-kicker">Conexão comunitária</div><h2>Bem-vindo à Mobilidade Indígena</h2><p class="muted">Mobilidade com respeito, segurança e valorização da cultura Ava Guarani.</p>
     <div class="tabs">
@@ -499,6 +515,39 @@
     return;
   }
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const APP_URL = "https://emsipologuaira.github.io/Aldeia-locomo-o-/";
+  let passwordRecoveryMode = false;
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      passwordRecoveryMode = true;
+      $("authCard").classList.add("hidden");
+      $("passwordRecoveryCard").classList.remove("hidden");
+      $("passwordRecoveryTab").setAttribute("aria-current", "page");
+      $("logoutBtn").classList.add("hidden");
+      msg("Link validado. Agora cadastre sua nova senha.");
+    }
+  });
+  $("passwordRecoveryTab").addEventListener("click", () => {
+    $("newPassword").focus();
+  });
+  $("passwordRecoveryForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const password = $("newPassword").value;
+    const confirmation = $("confirmNewPassword").value;
+    if (password.length < 6) { msg("A senha precisa ter pelo menos 6 caracteres.", true); return; }
+    if (password !== confirmation) { msg("As senhas não coincidem. Confira e tente novamente.", true); return; }
+    $("saveNewPasswordBtn").disabled = true;
+    const { error } = await db.auth.updateUser({ password });
+    $("saveNewPasswordBtn").disabled = false;
+    if (error) { msg("Não foi possível atualizar a senha: " + error.message, true); return; }
+    passwordRecoveryMode = false;
+    await db.auth.signOut();
+    $("passwordRecoveryCard").classList.add("hidden");
+    $("authCard").classList.remove("hidden");
+    $("passwordRecoveryForm").reset();
+    setMode("login");
+    msg("Senha alterada com sucesso! Entre com seu e-mail e a nova senha.");
+  });
   let mode = "login", currentUser = null, profile = null, isOnline = false, refreshTimer = null;
   let activeRideId=null, geoWatch=null, liveChannel=null, liveMap=null, liveMarkers={}, voiceRecorder=null, voiceChunks=[];
   let GoogleMap=null, GoogleAdvancedMarker=null, GoogleRoute=null, geocoder=null, mapPickMode='destination';
@@ -970,7 +1019,7 @@
   $("forgotBtn").onclick=async()=>{
     const email=$("email").value.trim().toLowerCase();
     if(!email){msg("Digite seu e-mail para receber o link de recuperação.",true);$("email").focus();return;}
-    const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
     if(error) msg(error.message,true);
     else msg("Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha.");
   };
